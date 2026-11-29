@@ -50,9 +50,24 @@ source = "https://github.com/PyWavelets/pywt"
 documentation = "https://pywavelets.readthedocs.io/"
 
 
+[tool.cibuildwheel]
+build-verbosity = 2
+environment = {PIP_PREFER_BINARY = "1"}
+test-requires = ["pytest"]
+test-command = 'pytest --pyargs pywt -m "not slow"'
+
 [tool.cibuildwheel.windows]
 config-settings = {setup-args = ["--vsenv"]}
 before-build = "bash {project}/util/cibw_before_build_win.sh"
+
+[tool.cibuildwheel.pyodide]
+test-requires = ["pytest", "matplotlib"]
+test-command = '''python -c "import pywt; pywt.test(extra_argv=['-m', 'not slow'])"'''
+
+[[tool.cibuildwheel.overrides]]
+# matplotlib is not available for cp315 on Pyodide yet
+select = "cp315-pyodide_wasm32"
+test-requires = ["pytest"]
 
 
 [tool.ruff]
