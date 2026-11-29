@@ -24,6 +24,25 @@ The transform can be performed over one axis of multi-dimensional
 data. By default this is the last axis. For multi-dimensional transforms
 see the :ref:`2D transforms <ref-dwt2>` section.
 
+For an even-length input in ``periodization`` mode, :func:`dwt` samples the
+circular convolution at indices ``L // 2, L // 2 + 2, ...`` modulo the
+input length, where ``L`` is the decomposition filter length. For ``db4``,
+``L = 8``, so the low-pass filter coefficient ``dec_lo[4]`` multiplies
+``x[0]`` in ``cA[0]``. An impulse there produces nonzero coefficients at
+both ends of ``cA``.
+
+.. try_examples::
+
+  >>> import numpy as np
+  >>> import pywt
+  >>> x = np.zeros(64)
+  >>> x[0] = 1
+  >>> cA, cD = pywt.dwt(x, 'db4', mode='periodization')
+  >>> np.flatnonzero(cA).tolist()
+  [0, 1, 30, 31]
+  >>> int(np.abs(cA).argmax())
+  1
+
 
 Multilevel decomposition using ``wavedec``
 ------------------------------------------
