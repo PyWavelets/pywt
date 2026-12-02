@@ -7,9 +7,20 @@ Verify DWT perfect reconstruction.
 
 import numpy as np
 import pytest
-from numpy.testing import assert_
+from numpy.testing import assert_, assert_allclose
 
 import pywt
+
+
+@pytest.mark.parametrize('wavelet', ['bior4.4', 'rbio4.4'])
+@pytest.mark.parametrize('mode', ['periodization', 'symmetric'])
+def test_cdf97_image_reconstruction(wavelet, mode):
+    data = np.random.default_rng(12345).standard_normal((32, 35))
+    coefficients = pywt.wavedec2(data, wavelet, mode=mode, level=1)
+    reconstructed = pywt.waverec2(coefficients, wavelet, mode=mode)
+    tolerance = 16 * np.finfo(data.dtype).eps
+    reconstructed = reconstructed[:data.shape[0], :data.shape[1]]
+    assert_allclose(reconstructed, data, atol=tolerance, rtol=tolerance)
 
 
 @pytest.mark.slow
