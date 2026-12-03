@@ -31,15 +31,16 @@ def dwt_max_level(data_len, filter_len):
     Returns
     -------
     max_level : int
-        Maximum level.
+        Recommended maximum level.
 
     Notes
     -----
-    The rational for the choice of levels is the maximum level where at least
-    one coefficient in the output is uncorrupted by edge effects caused by
-    signal extension.  Put another way, decomposition stops when the signal
-    becomes shorter than the FIR filter length for a given wavelet.  This
-    corresponds to:
+    The recommended maximum is a conservative bound based on the original
+    signal length and the decomposition filter length. It is chosen to retain
+    coefficients that do not depend on signal extension at the coarsest level.
+    Some coefficients can still be independent of the extension at deeper
+    levels. The bound is zero if ``data_len < filter_len - 1``, and otherwise
+    follows the formula below.
 
     .. max_level = floor(log2(data_len/(filter_len - 1)))
 
