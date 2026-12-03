@@ -76,6 +76,18 @@ def test_wavedec():
     assert_(pywt.dwt_max_level(len(x), db1) == 3)
 
 
+def test_wavedec_conservative_max_level():
+    data = [2., -1., 3., 4.]
+    wavelet = pywt.Wavelet('db2')
+    assert pywt.dwt_max_level(len(data), wavelet) == 0
+    with pytest.warns(UserWarning, match="recommended maximum of 0.*may depend"):
+        approx, detail = pywt.wavedec(data, wavelet, level=1)
+
+    # The middle coefficient in each band uses only the four input samples.
+    assert_allclose(approx[1], np.dot(data, wavelet.dec_lo[::-1]))
+    assert_allclose(detail[1], np.dot(data, wavelet.dec_hi[::-1]))
+
+
 def test_wavedec_readonly_array():
     data = np.random.randn(1000).astype(np.float64)
     data.setflags(write=False)
