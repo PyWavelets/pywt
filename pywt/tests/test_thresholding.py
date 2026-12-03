@@ -200,3 +200,21 @@ def test_threshold_zero_value_with_zeros():
         assert_(not np.isnan(out_soft).any())
         assert_(not np.isnan(out_garrote).any())
         assert_(not np.isnan(out_firm).any())
+
+
+def test_threshold_firm_equal_thresholds():
+    # Issue 880: value_low == value_high should match hard thresholding without NaNs.
+    data = np.array([1.0, 2.0, -2.0, 3.0])
+    expected = pywt.threshold(data, 2.0, mode='hard')
+    assert_allclose(pywt.threshold_firm(data, 2.0, 2.0), expected, rtol=1e-12)
+
+    thresh = 0.5
+    data_real = np.array([0.0, 0.25, 0.5, -0.5, 1.0])
+    data_complex = np.array([0.0, 0.3 + 0.4j, 0.5 + 0.0j, 1.0 - 0.5j])
+    for dtype in float_dtypes:
+        arr = np.asarray(data_real if dtype in real_dtypes else data_complex, dtype=dtype)
+        out_firm = pywt.threshold_firm(arr, thresh, thresh)
+        out_hard = pywt.threshold(arr, thresh, mode='hard')
+        assert_equal(out_firm.dtype, arr.dtype)
+        assert_(not np.isnan(out_firm).any())
+        assert_allclose(out_firm, out_hard, rtol=1e-12)
