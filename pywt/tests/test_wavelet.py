@@ -3,6 +3,7 @@ import os
 import pickle
 
 import numpy as np
+import pytest
 from numpy.testing import assert_, assert_allclose
 
 import pywt
@@ -183,6 +184,130 @@ def test_custom_wavelet():
     # Some properties can be set by the user
     haar_custom2.orthogonal = True
     haar_custom2.biorthogonal = True
+
+
+def test_custom_wavelet_odd_length_cdf97():
+    # Regression test for gh-194: odd-length custom biorthogonal filter banks
+    # should prepend the padding zero to dec_lo/rec_hi and append it to
+    # dec_hi/rec_lo, matching built-in odd-length bior/rbio wavelets.
+    alow = [
+        0.026748757411,
+        -0.016864118443,
+        -0.078223266529,
+        0.266864118443,
+        0.602949018236,
+        0.266864118443,
+        -0.078223266529,
+        -0.016864118443,
+        0.026748757411,
+    ]
+    ahigh = [
+        0.0,
+        0.091271763114,
+        -0.057543526229,
+        -0.591271763114,
+        1.11508705,
+        -0.591271763114,
+        -0.057543526229,
+        0.091271763114,
+        0.0,
+    ]
+    slow = [
+        0.0,
+        -0.091271763114,
+        -0.057543526229,
+        0.591271763114,
+        1.11508705,
+        0.591271763114,
+        -0.057543526229,
+        -0.091271763114,
+        0.0,
+    ]
+    shigh = [
+        0.026748757411,
+        0.016864118443,
+        -0.078223266529,
+        -0.266864118443,
+        0.602949018236,
+        -0.266864118443,
+        -0.078223266529,
+        0.016864118443,
+        0.026748757411,
+    ]
+
+    w = pywt.Wavelet('CDF 9/7 Wavelet', filter_bank=(alow, ahigh, slow, shigh))
+    assert w.dec_len == 10
+    assert w.rec_len == 10
+    assert_allclose(w.dec_lo, [0.0, *alow])
+    assert_allclose(w.dec_hi, [*ahigh, 0.0])
+    assert_allclose(w.rec_lo, [*slow, 0.0])
+    assert_allclose(w.rec_hi, [0.0, *shigh])
+
+    rng = np.random.default_rng(12345)
+    for dtype, atol in ((np.float64, 1e-6), (np.float32, 1e-5)):
+        sig = rng.standard_normal(128).astype(dtype)
+        coeffs = pywt.wavedec(sig, w, level=3, mode='symmetric')
+        rec = pywt.waverec(coeffs, w, mode='symmetric')
+        assert_allclose(rec, sig, atol=atol)
+
+    img = rng.standard_normal((64, 64))
+    coeffs2 = pywt.wavedec2(img, w, level=2, mode='symmetric')
+    rec2 = pywt.waverec2(coeffs2, w, mode='symmetric')
+    assert_allclose(rec2, img, atol=1e-6)
+
+
+@pytest.mark.parametrize(
+    'name',
+    [
+        'bior2.2',
+        'bior2.4',
+        'bior4.4',
+        'bior5.5',
+        'bior6.8',
+        'rbio2.2',
+        'rbio4.4',
+        'rbio5.5',
+        'rbio6.8',
+    ],
+)
+def test_custom_wavelet_odd_length_matches_builtin_bior(name):
+    builtin = pywt.Wavelet(name)
+    dl, dh, rl, rh = builtin.filter_bank
+    # Remove the single even-length padding zero from each built-in filter.
+    odd_bank = (dl[1:], dh[:-1], rl[:-1], rh[1:])
+    custom = pywt.Wavelet(f'custom_{name}', filter_bank=odd_bank)
+
+    assert_allclose(custom.dec_lo, builtin.dec_lo)
+    assert_allclose(custom.dec_hi, builtin.dec_hi)
+    assert_allclose(custom.rec_lo, builtin.rec_lo)
+    assert_allclose(custom.rec_hi, builtin.rec_hi)
+
+    rng = np.random.default_rng(0)
+    for dtype, atol in ((np.float64, 1e-11), (np.float32, 1e-5)):
+        x = rng.standard_normal(64).astype(dtype)
+        for mode in ('symmetric', 'periodization', 'zero'):
+            cA, cD = pywt.dwt(x, custom, mode=mode)
+            rec = pywt.idwt(cA, cD, custom, mode=mode)
+            assert_allclose(rec, x, atol=atol)
+
+    # Round-tripping through pickle and inverse_filter_bank preserves alignment.
+    restored = pickle.loads(pickle.dumps(custom))
+    assert_allclose(restored.filter_bank, builtin.filter_bank)
+    inv_custom = pywt.Wavelet(f'inv_{name}', filter_bank=custom.inverse_filter_bank)
+    inv_builtin = pywt.Wavelet(f'inv_b_{name}', filter_bank=builtin.inverse_filter_bank)
+    assert_allclose(inv_custom.filter_bank, inv_builtin.filter_bank)
+
+
+def test_custom_wavelet_length_one_lazy():
+    # Length-1 lazy filter bank: odd length 1 padded to 2 gives exact PR.
+    w = pywt.Wavelet('lazy', filter_bank=([1.0], [1.0], [1.0], [1.0]))
+    assert_allclose(w.dec_lo, [0.0, 1.0])
+    assert_allclose(w.dec_hi, [1.0, 0.0])
+    assert_allclose(w.rec_lo, [1.0, 0.0])
+    assert_allclose(w.rec_hi, [0.0, 1.0])
+    x = np.arange(16, dtype=np.float64)
+    cA, cD = pywt.dwt(x, w, mode='periodization')
+    assert_allclose(pywt.idwt(cA, cD, w, mode='periodization'), x, atol=1e-12)
 
 
 def test_wavefun_sym3():

@@ -346,6 +346,7 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
         cdef object family_code, family_number
         cdef object filters
         cdef pywt_index_t filter_length
+        cdef pywt_index_t pad_offset
         cdef object dec_lo, dec_hi, rec_lo, rec_hi
 
         if not name and filter_bank is None:
@@ -412,16 +413,24 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
                 raise MemoryError("Could not allocate memory for given "
                                   "filter bank.")
 
+            # For odd-length filter banks, blank_discrete_wavelet allocates one
+            # extra zero-initialized element to reach an even length. Match the
+            # built-in bior/rbio convention by prepending the padding zero to
+            # dec_lo and rec_hi and appending it to dec_hi and rec_lo so
+            # odd-length biorthogonal filter banks preserve perfect
+            # reconstruction.
+            pad_offset = 1 if (filter_length % 2) else 0
+
             # copy values to struct
-            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float)
+            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float + pad_offset)
             copy_object_to_float32_array(dec_hi, self.w.dec_hi_float)
             copy_object_to_float32_array(rec_lo, self.w.rec_lo_float)
-            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float)
+            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float + pad_offset)
 
-            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double)
+            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double + pad_offset)
             copy_object_to_float64_array(dec_hi, self.w.dec_hi_double)
             copy_object_to_float64_array(rec_lo, self.w.rec_lo_double)
-            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double)
+            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double + pad_offset)
 
             self.name = name
 
