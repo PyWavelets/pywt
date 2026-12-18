@@ -1365,6 +1365,33 @@ class FswavedecnResult:
                           f"dtype {current_dtype}")
         self._coeffs[sl] = x
 
+    def copy(self):
+        """Return a copy with independent wavelet coefficients.
+
+        Returns
+        -------
+        result : FswavedecnResult
+            A copy of the coefficient array, slice lists and transform
+            settings. The wavelet objects themselves are shared.
+
+        Examples
+        --------
+        >>> import numpy as np
+        >>> import pywt
+        >>> result = pywt.fswavedecn(np.ones((4, 4)), 'haar')
+        >>> edited = result.copy()
+        >>> edited.approx[:] = 0
+        >>> np.allclose(pywt.fswaverecn(result), 1)
+        True
+        """
+        return type(self)(
+            self.coeffs.copy(),
+            [copy(slices) for slices in self.coeff_slices],
+            copy(self.wavelets),
+            copy(self._mode_enums),
+            copy(self.axes),
+        )
+
     def detail_keys(self):
         """Return a list of all detail coefficient keys.
 
