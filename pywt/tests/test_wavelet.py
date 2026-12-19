@@ -187,9 +187,10 @@ def test_custom_wavelet():
 
 
 def test_custom_wavelet_odd_length_cdf97():
-    # Regression test for gh-194: odd-length custom biorthogonal filter banks
-    # should prepend the padding zero to dec_lo/rec_hi and append it to
-    # dec_hi/rec_lo, matching built-in odd-length bior/rbio wavelets.
+    # Regression test for gh-194: this odd-length biorthogonal bank does not
+    # reconstruct with the padding zero appended to every filter, so it gets
+    # the built-in bior/rbio placement (prepended to dec_lo/rec_hi, appended
+    # to dec_hi/rec_lo).
     alow = [
         0.026748757411,
         -0.016864118443,
@@ -296,6 +297,36 @@ def test_custom_wavelet_odd_length_matches_builtin_bior(name):
     inv_custom = pywt.Wavelet(f'inv_{name}', filter_bank=custom.inverse_filter_bank)
     inv_builtin = pywt.Wavelet(f'inv_b_{name}', filter_bank=builtin.inverse_filter_bank)
     assert_allclose(inv_custom.filter_bank, inv_builtin.filter_bank)
+
+
+def test_custom_wavelet_odd_length_shifted_haar_review_case():
+    # A bank that already reconstructs with the padding zero appended to every
+    # filter keeps that placement (review of gh-916).
+    bank = tuple([0.0, *f] for f in pywt.Wavelet('haar').filter_bank)
+    w = pywt.Wavelet('shifted_haar', filter_bank=bank)
+    for f, padded in zip(bank, w.filter_bank):
+        assert_allclose(padded, [*f, 0.0])
+    x = np.arange(16, dtype=float)
+    a, d = pywt.dwt(x, w, mode='periodization')
+    y = pywt.idwt(a, d, w, mode='periodization')
+    assert_allclose(y, x, atol=1e-12)
+
+
+@pytest.mark.parametrize('name', ['haar', 'db2', 'sym3', 'coif1', 'bior2.2', 'rbio3.3'])
+def test_custom_wavelet_odd_length_zero_prepended_bank_keeps_alignment(name):
+    # Prepending one zero to every filter of an even-length bank gives an
+    # odd-length bank that reconstructs with the original placement.
+    bank = tuple([0.0, *f] for f in pywt.Wavelet(name).filter_bank)
+    w = pywt.Wavelet(f'shifted_{name}', filter_bank=bank)
+    for f, padded in zip(bank, w.filter_bank):
+        assert_allclose(padded, [*f, 0.0])
+    rng = np.random.default_rng(1)
+    for dtype, atol in ((np.float64, 1e-9), (np.float32, 1e-4)):
+        x = rng.standard_normal(64).astype(dtype)
+        for mode in ('periodization', 'symmetric', 'zero'):
+            cA, cD = pywt.dwt(x, w, mode=mode)
+            rec = pywt.idwt(cA, cD, w, mode=mode)[:x.size]
+            assert_allclose(rec, x, atol=atol)
 
 
 def test_custom_wavelet_length_one_lazy():
