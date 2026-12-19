@@ -328,6 +328,52 @@ def DiscreteContinuousWavelet(name=u"", object filter_bank=None):
         return Wavelet(name, filter_bank)
 
 
+def _perfect_reconstruction_error(dec_lo, dec_hi, rec_lo, rec_hi):
+    """Relative deviation of an even-length filter bank from perfect reconstruction.
+
+    The two-channel bank reconstructs exactly when the alias term
+    ``H0(-z) G0(z) + H1(-z) G1(z)`` vanishes and the distortion term
+    ``H0(z) G0(z) + H1(z) G1(z)`` is a pure delay of ``N - 1`` samples, the
+    alignment the transforms use for filters of length ``N``.
+    """
+    dl, dh, rl, rh = (np.asarray(f, dtype=np.float64) for f in
+                      (dec_lo, dec_hi, rec_lo, rec_hi))
+    n = dl.size
+    alt = (-1.0) ** np.arange(n)
+    alias = np.convolve(dl * alt, rl) + np.convolve(dh * alt, rh)
+    distortion = np.convolve(dl, rl) + np.convolve(dh, rh)
+    gain = distortion[n - 1]
+    if gain == 0:
+        return np.inf
+    distortion[n - 1] = 0
+    return max(np.max(np.abs(alias)), np.max(np.abs(distortion))) / abs(gain)
+
+
+def _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi):
+    """Offsets (0 or 1) at which to copy an odd-length bank into its even buffers.
+
+    Offset 0 appends the padding zero to a filter and offset 1 prepends it.
+    The placements are tried in a fixed order: appended to every filter (the
+    original behaviour), then the built-in bior/rbio convention (prepended to
+    ``dec_lo`` and ``rec_hi``), then the remaining combinations. The first one
+    that reconstructs within ``1e-6`` is used. A bank that reconstructs under
+    no placement keeps the original one.
+    """
+    bank = [np.asarray(f, dtype=np.float64) for f in
+            (dec_lo, dec_hi, rec_lo, rec_hi)]
+    order = [(0, 0, 0, 0), (1, 0, 0, 1)]
+    order += [c for c in np.ndindex(2, 2, 2, 2) if c not in order]
+    for offsets in order:
+        padded = []
+        for f, off in zip(bank, offsets):
+            g = np.zeros(f.size + 1)
+            g[off:off + f.size] = f
+            padded.append(g)
+        if _perfect_reconstruction_error(*padded) <= 1e-6:
+            return offsets
+    return order[0]
+
+
 cdef public class Wavelet [type WaveletType, object WaveletObject]:
     """
     Wavelet(name, filter_bank=None) object describe properties of
@@ -346,6 +392,7 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
         cdef object family_code, family_number
         cdef object filters
         cdef pywt_index_t filter_length
+        cdef pywt_index_t off_dec_lo, off_dec_hi, off_rec_lo, off_rec_hi
         cdef object dec_lo, dec_hi, rec_lo, rec_hi
 
         if not name and filter_bank is None:
@@ -412,16 +459,28 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
                 raise MemoryError("Could not allocate memory for given "
                                   "filter bank.")
 
-            # copy values to struct
-            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float)
-            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float)
-            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float)
-            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float)
+            # For odd-length filter banks, blank_discrete_wavelet allocates one
+            # extra zero-initialized element to reach an even length. Where that
+            # padding zero goes changes the alignment of the bank, so use the
+            # first placement that reconstructs perfectly (see
+            # _odd_bank_pad_offsets). Banks that reconstruct with the zero
+            # appended to every filter, or under no placement, keep it appended.
+            if filter_length % 2:
+                off_dec_lo, off_dec_hi, off_rec_lo, off_rec_hi = \
+                    _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi)
+            else:
+                off_dec_lo = off_dec_hi = off_rec_lo = off_rec_hi = 0
 
-            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double)
-            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double)
-            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double)
-            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double)
+            # copy values to struct
+            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float + off_dec_lo)
+            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float + off_dec_hi)
+            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float + off_rec_lo)
+            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float + off_rec_hi)
+
+            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double + off_dec_lo)
+            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double + off_dec_hi)
+            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double + off_rec_lo)
+            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double + off_rec_hi)
 
             self.name = name
 
