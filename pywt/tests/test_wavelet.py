@@ -213,28 +213,11 @@ def test_custom_wavelet_odd_length_cdf97():
         0.091271763114,
         0.0,
     ]
-    slow = [
-        0.0,
-        -0.091271763114,
-        -0.057543526229,
-        0.591271763114,
-        1.11508705,
-        0.591271763114,
-        -0.057543526229,
-        -0.091271763114,
-        0.0,
-    ]
-    shigh = [
-        0.026748757411,
-        0.016864118443,
-        -0.078223266529,
-        -0.266864118443,
-        0.602949018236,
-        -0.266864118443,
-        -0.078223266529,
-        0.016864118443,
-        0.026748757411,
-    ]
+    # Each reconstruction filter is the other channel's decomposition filter
+    # with alternating signs.
+    alt = (-1.0) ** np.arange(9)
+    slow = (alt * ahigh).tolist()
+    shigh = (alt * alow).tolist()
 
     w = pywt.Wavelet('CDF 9/7 Wavelet', filter_bank=(alow, ahigh, slow, shigh))
     assert w.dec_len == 10
@@ -325,8 +308,30 @@ def test_custom_wavelet_odd_length_zero_prepended_bank_keeps_alignment(name):
         x = rng.standard_normal(64).astype(dtype)
         for mode in ('periodization', 'symmetric', 'zero'):
             cA, cD = pywt.dwt(x, w, mode=mode)
-            rec = pywt.idwt(cA, cD, w, mode=mode)[:x.size]
+            rec = pywt.idwt(cA, cD, w, mode=mode)
             assert_allclose(rec, x, atol=atol)
+
+
+def test_custom_wavelet_odd_length_other_placement():
+    # This bank reconstructs under neither the original nor the bior/rbio
+    # placement, so one of the remaining placements is used.
+    h = pywt.Wavelet('haar').filter_bank
+    bank = ([0.0, *h[0]], [0.0, *h[1]], [*h[2], 0.0], [*h[3], 0.0])
+    w = pywt.Wavelet('mixed_haar', filter_bank=bank)
+    x = np.arange(16, dtype=float)
+    a, d = pywt.dwt(x, w, mode='periodization')
+    assert_allclose(pywt.idwt(a, d, w, mode='periodization'), x, atol=1e-12)
+
+
+def test_custom_wavelet_odd_length_no_reconstruction_keeps_padding():
+    # Banks that reconstruct under no placement keep the padding zero appended
+    # to every filter, so their decomposition is unchanged.
+    rng = np.random.default_rng(7)
+    for _ in range(3):
+        bank = tuple(rng.standard_normal(5) for _ in range(4))
+        w = pywt.Wavelet('random', filter_bank=bank)
+        for f, padded in zip(bank, w.filter_bank):
+            assert_allclose(padded, [*f, 0.0])
 
 
 def test_custom_wavelet_length_one_lazy():

@@ -353,26 +353,25 @@ def _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi):
     """Offsets (0 or 1) at which to copy an odd-length bank into its even buffers.
 
     Offset 0 appends the padding zero to a filter and offset 1 prepends it.
-    The candidates are: appended to every filter (the original behaviour),
-    the built-in bior/rbio convention (prepended to ``dec_lo`` and ``rec_hi``)
-    and its mirror. The original placement is kept whenever it reconstructs
-    within ``1e-6``; otherwise the candidate with the smallest
-    perfect-reconstruction error is used.
+    The placements are tried in a fixed order: appended to every filter (the
+    original behaviour), then the built-in bior/rbio convention (prepended to
+    ``dec_lo`` and ``rec_hi``), then the remaining combinations. The first one
+    that reconstructs within ``1e-6`` is used. A bank that reconstructs under
+    no placement keeps the original one.
     """
     bank = [np.asarray(f, dtype=np.float64) for f in
             (dec_lo, dec_hi, rec_lo, rec_hi)]
-    candidates = ((0, 0, 0, 0), (1, 0, 0, 1), (0, 1, 1, 0))
-    errors = []
-    for offsets in candidates:
+    order = [(0, 0, 0, 0), (1, 0, 0, 1)]
+    order += [c for c in np.ndindex(2, 2, 2, 2) if c not in order]
+    for offsets in order:
         padded = []
         for f, off in zip(bank, offsets):
             g = np.zeros(f.size + 1)
             g[off:off + f.size] = f
             padded.append(g)
-        errors.append(_perfect_reconstruction_error(*padded))
-    if errors[0] <= 1e-6:
-        return candidates[0]
-    return candidates[int(np.argmin(errors))]
+        if _perfect_reconstruction_error(*padded) <= 1e-6:
+            return offsets
+    return order[0]
 
 
 cdef public class Wavelet [type WaveletType, object WaveletObject]:
@@ -462,10 +461,10 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
 
             # For odd-length filter banks, blank_discrete_wavelet allocates one
             # extra zero-initialized element to reach an even length. Where that
-            # padding zero goes changes the alignment of the bank, so choose the
-            # placement that gives perfect reconstruction (see
-            # _odd_bank_pad_offsets). Banks that already reconstruct with the
-            # padding zero appended to every filter keep that placement.
+            # padding zero goes changes the alignment of the bank, so use the
+            # first placement that reconstructs perfectly (see
+            # _odd_bank_pad_offsets). Banks that reconstruct with the zero
+            # appended to every filter, or under no placement, keep it appended.
             if filter_length % 2:
                 off_dec_lo, off_dec_hi, off_rec_lo, off_rec_hi = \
                     _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi)
