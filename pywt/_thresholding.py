@@ -20,9 +20,9 @@ def soft(data, value, substitute=0):
     with np.errstate(divide='ignore', invalid='ignore'):
         # divide by zero okay as np.inf values get clipped, so ignore warning.
         # 0/0 (value==0 and data==0) is invalid and yields NaN; zero those below.
-        thresholded = (1 - value/magnitude)
+        thresholded = np.asarray(1 - value/magnitude)
         thresholded.clip(min=0, max=None, out=thresholded)
-        thresholded = data * thresholded
+        thresholded = np.asarray(data * thresholded)
     # Keep dtype; sign(0) is undefined, but soft-threshold(0) is 0 for any λ≥0.
     thresholded[magnitude == 0] = 0
 
@@ -41,9 +41,9 @@ def nn_garrote(data, value, substitute=0):
     with np.errstate(divide='ignore', invalid='ignore'):
         # divide by zero okay as np.inf values get clipped, so ignore warning.
         # 0/0 (value==0 and data==0) is invalid and yields NaN; zero those below.
-        thresholded = (1 - value**2/magnitude**2)
+        thresholded = np.asarray(1 - value**2/magnitude**2)
         thresholded.clip(min=0, max=None, out=thresholded)
-        thresholded = data * thresholded
+        thresholded = np.asarray(data * thresholded)
     thresholded[magnitude == 0] = 0
 
     if substitute == 0:
