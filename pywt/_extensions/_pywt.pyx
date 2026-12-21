@@ -328,50 +328,50 @@ def DiscreteContinuousWavelet(name=u"", object filter_bank=None):
         return Wavelet(name, filter_bank)
 
 
-def _perfect_reconstruction_error(dec_lo, dec_hi, rec_lo, rec_hi):
-    """Relative deviation of an even-length filter bank from perfect reconstruction.
-
-    The two-channel bank reconstructs exactly when the alias term
-    ``H0(-z) G0(z) + H1(-z) G1(z)`` vanishes and the distortion term
-    ``H0(z) G0(z) + H1(z) G1(z)`` is a pure delay of ``N - 1`` samples, the
-    alignment the transforms use for filters of length ``N``.
-    """
-    dl, dh, rl, rh = (np.asarray(f, dtype=np.float64) for f in
-                      (dec_lo, dec_hi, rec_lo, rec_hi))
-    n = dl.size
-    alt = (-1.0) ** np.arange(n)
-    alias = np.convolve(dl * alt, rl) + np.convolve(dh * alt, rh)
-    distortion = np.convolve(dl, rl) + np.convolve(dh, rh)
-    gain = distortion[n - 1]
-    if gain == 0:
-        return np.inf
-    distortion[n - 1] = 0
-    return max(np.max(np.abs(alias)), np.max(np.abs(distortion))) / abs(gain)
+def _filter_products(dec, rec):
+    """Return the ordinary and alternating convolutions for one channel."""
+    # Two length-n inputs need 2*n - 1 samples for a linear convolution.
+    n = len(dec)
+    alt = dec.copy()
+    alt[1::2] *= -1
+    spectra = np.fft.rfft([dec, alt], 2 * n)
+    products = np.fft.irfft(spectra * np.fft.rfft(rec, 2 * n))
+    return products[:, :2 * n - 1]
 
 
 def _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi):
-    """Offsets (0 or 1) at which to copy an odd-length bank into its even buffers.
+    """Choose where to prepend (1) or append (0) the padding zero.
 
-    Offset 0 appends the padding zero to a filter and offset 1 prepends it.
-    The placements are tried in a fixed order: appended to every filter (the
-    original behaviour), then the built-in bior/rbio convention (prepended to
-    ``dec_lo`` and ``rec_hi``), then the remaining combinations. The first one
-    that reconstructs within ``1e-6`` is used. A bank that reconstructs under
-    no placement keeps the original one.
+    After downsampling and upsampling, the distortion and alias terms
+    each carry a factor of 1/2. For padded length n + 1 we need a unit
+    impulse at delay n and zero aliasing. Allow rounding of the taps
+    (e.g. the CDF 9/7 coefficients in gh-194).
     """
-    bank = [np.asarray(f, dtype=np.float64) for f in
-            (dec_lo, dec_hi, rec_lo, rec_hi)]
-    order = [(0, 0, 0, 0), (1, 0, 0, 1)]
-    order += [c for c in np.ndindex(2, 2, 2, 2) if c not in order]
-    for offsets in order:
-        padded = []
-        for f, off in zip(bank, offsets):
-            g = np.zeros(f.size + 1)
-            g[off:off + f.size] = f
-            padded.append(g)
-        if _perfect_reconstruction_error(*padded) <= 1e-6:
-            return offsets
-    return order[0]
+    n = len(dec_lo)
+    original = (0, 0, 0, 0)
+    order = [original, (1, 0, 0, 1)]
+    order.extend(c for c in np.ndindex(2, 2, 2, 2) if c not in order)
+
+    # Scoring is optional. Extreme taps can overflow even if all are finite.
+    with np.errstate(over='ignore', invalid='ignore', under='ignore'):
+        low = _filter_products(dec_lo, rec_lo)
+        high = _filter_products(dec_hi, rec_hi)
+        if not (np.isfinite(low).all() and np.isfinite(high).all()):
+            return original
+
+        for a, b, c, d in order:
+            distortion, alias = np.zeros((2, 2 * n + 1))
+            for channel, dec, rec in ((low, a, c), (high, b, d)):
+                # Both offsets shift the product. Only a leading analysis
+                # zero changes the sign of the alternating convolution.
+                start = dec + rec
+                stop = start + 2 * n - 1
+                distortion[start:stop] += channel[0]
+                alias[start:stop] += (-1 if dec else 1) * channel[1]
+            distortion[n] -= 2
+            if np.abs(distortion).sum() + np.abs(alias).sum() <= 2e-6:
+                return a, b, c, d
+    return original
 
 
 cdef public class Wavelet [type WaveletType, object WaveletObject]:
@@ -392,7 +392,7 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
         cdef object family_code, family_number
         cdef object filters
         cdef pywt_index_t filter_length
-        cdef pywt_index_t off_dec_lo, off_dec_hi, off_rec_lo, off_rec_hi
+        cdef pywt_index_t off_dl, off_dh, off_rl, off_rh
         cdef object dec_lo, dec_hi, rec_lo, rec_hi
 
         if not name and filter_bank is None:
@@ -459,28 +459,23 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
                 raise MemoryError("Could not allocate memory for given "
                                   "filter bank.")
 
-            # For odd-length filter banks, blank_discrete_wavelet allocates one
-            # extra zero-initialized element to reach an even length. Where that
-            # padding zero goes changes the alignment of the bank, so use the
-            # first placement that reconstructs perfectly (see
-            # _odd_bank_pad_offsets). Banks that reconstruct with the zero
-            # appended to every filter, or under no placement, keep it appended.
+            # Odd banks get one extra zero-initialized slot per filter.
             if filter_length % 2:
-                off_dec_lo, off_dec_hi, off_rec_lo, off_rec_hi = \
+                off_dl, off_dh, off_rl, off_rh = \
                     _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi)
             else:
-                off_dec_lo = off_dec_hi = off_rec_lo = off_rec_hi = 0
+                off_dl = off_dh = off_rl = off_rh = 0
 
             # copy values to struct
-            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float + off_dec_lo)
-            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float + off_dec_hi)
-            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float + off_rec_lo)
-            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float + off_rec_hi)
+            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float + off_dl)
+            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float + off_dh)
+            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float + off_rl)
+            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float + off_rh)
 
-            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double + off_dec_lo)
-            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double + off_dec_hi)
-            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double + off_rec_lo)
-            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double + off_rec_hi)
+            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double + off_dl)
+            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double + off_dh)
+            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double + off_rl)
+            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double + off_rh)
 
             self.name = name
 

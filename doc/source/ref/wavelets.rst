@@ -234,12 +234,12 @@ filters or an object with a :attr:`~Wavelet.filter_bank` attribute as a
 
 The Wavelet object created in this way is a standard :class:`Wavelet` instance.
 
-Filters of odd length are stored with one padding zero, which makes their length
-even. The zero is appended to every filter if the bank reconstructs perfectly
-that way. Otherwise the first placement that does reconstruct perfectly is used,
-starting with the one of the built-in ``bior`` and ``rbio`` wavelets (zero
-prepended to the lowpass decomposition and highpass reconstruction filters). A
-bank that reconstructs under no placement keeps the appended zero.
+Filters of odd length are stored with one padding zero per filter. PyWavelets
+tries appending all four zeros first, then the built-in ``bior`` convention
+(prepend to the lowpass decomposition and highpass reconstruction filters),
+then the other placements. It uses the first placement whose combined
+distortion and aliasing error is at most ``1e-6`` in the sum of absolute
+impulse response coefficients. If none qualifies, all zeros are appended.
 
 The following example illustrates the way of creating custom Wavelet objects
 from plain Python lists of filter coefficients and a *filter bank-like* object.

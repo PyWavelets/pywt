@@ -191,28 +191,11 @@ def test_custom_wavelet_odd_length_cdf97():
     # reconstruct with the padding zero appended to every filter, so it gets
     # the built-in bior/rbio placement (prepended to dec_lo/rec_hi, appended
     # to dec_hi/rec_lo).
-    alow = [
-        0.026748757411,
-        -0.016864118443,
-        -0.078223266529,
-        0.266864118443,
-        0.602949018236,
-        0.266864118443,
-        -0.078223266529,
-        -0.016864118443,
-        0.026748757411,
-    ]
-    ahigh = [
-        0.0,
-        0.091271763114,
-        -0.057543526229,
-        -0.591271763114,
-        1.11508705,
-        -0.591271763114,
-        -0.057543526229,
-        0.091271763114,
-        0.0,
-    ]
+    alow = [0.026748757411, -0.016864118443, -0.078223266529,
+            0.266864118443, 0.602949018236, 0.266864118443,
+            -0.078223266529, -0.016864118443, 0.026748757411]
+    ahigh = [0.0, 0.091271763114, -0.057543526229, -0.591271763114,
+             1.11508705, -0.591271763114, -0.057543526229, 0.091271763114, 0.0]
     # Each reconstruction filter is the other channel's decomposition filter
     # with alternating signs.
     alt = (-1.0) ** np.arange(9)
@@ -240,20 +223,10 @@ def test_custom_wavelet_odd_length_cdf97():
     assert_allclose(rec2, img, atol=1e-6)
 
 
-@pytest.mark.parametrize(
-    'name',
-    [
-        'bior2.2',
-        'bior2.4',
-        'bior4.4',
-        'bior5.5',
-        'bior6.8',
-        'rbio2.2',
-        'rbio4.4',
-        'rbio5.5',
-        'rbio6.8',
-    ],
-)
+@pytest.mark.parametrize('name', [
+    'bior2.2', 'bior2.4', 'bior4.4', 'bior5.5', 'bior6.8',
+    'rbio2.2', 'rbio4.4', 'rbio5.5', 'rbio6.8',
+])
 def test_custom_wavelet_odd_length_matches_builtin_bior(name):
     builtin = pywt.Wavelet(name)
     dl, dh, rl, rh = builtin.filter_bank
@@ -261,10 +234,7 @@ def test_custom_wavelet_odd_length_matches_builtin_bior(name):
     odd_bank = (dl[1:], dh[:-1], rl[:-1], rh[1:])
     custom = pywt.Wavelet(f'custom_{name}', filter_bank=odd_bank)
 
-    assert_allclose(custom.dec_lo, builtin.dec_lo)
-    assert_allclose(custom.dec_hi, builtin.dec_hi)
-    assert_allclose(custom.rec_lo, builtin.rec_lo)
-    assert_allclose(custom.rec_hi, builtin.rec_hi)
+    assert_allclose(custom.filter_bank, builtin.filter_bank)
 
     rng = np.random.default_rng(0)
     for dtype, atol in ((np.float64, 1e-11), (np.float32, 1e-5)):
@@ -274,11 +244,13 @@ def test_custom_wavelet_odd_length_matches_builtin_bior(name):
             rec = pywt.idwt(cA, cD, custom, mode=mode)
             assert_allclose(rec, x, atol=atol)
 
-    # Round-tripping through pickle and inverse_filter_bank preserves alignment.
+    # Pickle and inverse_filter_bank should preserve alignment.
     restored = pickle.loads(pickle.dumps(custom))
     assert_allclose(restored.filter_bank, builtin.filter_bank)
-    inv_custom = pywt.Wavelet(f'inv_{name}', filter_bank=custom.inverse_filter_bank)
-    inv_builtin = pywt.Wavelet(f'inv_b_{name}', filter_bank=builtin.inverse_filter_bank)
+    inv_custom = pywt.Wavelet(
+        f'inv_{name}', filter_bank=custom.inverse_filter_bank)
+    inv_builtin = pywt.Wavelet(
+        f'inv_b_{name}', filter_bank=builtin.inverse_filter_bank)
     assert_allclose(inv_custom.filter_bank, inv_builtin.filter_bank)
 
 
@@ -295,7 +267,8 @@ def test_custom_wavelet_odd_length_shifted_haar_review_case():
     assert_allclose(y, x, atol=1e-12)
 
 
-@pytest.mark.parametrize('name', ['haar', 'db2', 'sym3', 'coif1', 'bior2.2', 'rbio3.3'])
+@pytest.mark.parametrize(
+    'name', ['haar', 'db2', 'sym3', 'coif1', 'bior2.2', 'rbio3.3'])
 def test_custom_wavelet_odd_length_zero_prepended_bank_keeps_alignment(name):
     # Prepending one zero to every filter of an even-length bank gives an
     # odd-length bank that reconstructs with the original placement.
@@ -332,6 +305,40 @@ def test_custom_wavelet_odd_length_no_reconstruction_keeps_padding():
         w = pywt.Wavelet('random', filter_bank=bank)
         for f, padded in zip(bank, w.filter_bank):
             assert_allclose(padded, [*f, 0.0])
+
+
+def test_custom_wavelet_odd_length_extreme_taps():
+    # Scoring finite taps must not make a formerly valid constructor fail.
+    taps = [1e180, -1e180, 1e180]
+    with np.errstate(all='raise'):
+        w = pywt.Wavelet('large', filter_bank=(taps,) * 4)
+    np.testing.assert_array_equal(w.filter_bank, [[*taps, 0.0]] * 4)
+
+
+def test_custom_wavelet_odd_length_wrong_gain():
+    # Aliasing can cancel even when reconstruction would return 4 * x.
+    w = pywt.Wavelet('scaled', filter_bank=([2.0],) * 4)
+    assert_allclose(w.filter_bank, [[2.0, 0.0]] * 4)
+
+
+def test_custom_wavelet_odd_length_gain_tolerance():
+    for error, prepend in [(0.9e-6, True), (1.1e-6, False), (-1.1e-6, False)]:
+        gain = 1 + error
+        bank = ([gain], [gain], [1.0], [1.0])
+        w = pywt.Wavelet('rounded', filter_bank=bank)
+        assert w.dec_lo == ([0.0, gain] if prepend else [gain, 0.0])
+
+
+def test_custom_wavelet_odd_length_long_bank():
+    # A delayed Haar pair needs a zero after each analysis filter and
+    # before each synthesis filter, even for a long bank.
+    lo, hi, rlo, rhi = pywt.Wavelet('haar').filter_bank
+    zeros = [0.0] * 1023
+    bank = ([*zeros, *lo], [*zeros, *hi], [*rlo, *zeros], [*rhi, *zeros])
+    w = pywt.Wavelet('delayed', filter_bank=bank)
+    x = np.arange(64, dtype=float)
+    a, d = pywt.dwt(x, w, mode='periodization')
+    assert_allclose(pywt.idwt(a, d, w, mode='periodization'), x, atol=1e-12)
 
 
 def test_custom_wavelet_length_one_lazy():
