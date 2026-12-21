@@ -312,7 +312,7 @@ def downcoef(part, data, wavelet, mode='symmetric', level=1):
     """
     # accept array_like input; make a copy to ensure a contiguous array
     dt = _check_dtype(data)
-    data = np.asarray(data, dtype=dt, order='C')
+    data = np.array(data, dtype=dt, order='C', copy=True)
     if data.ndim > 1:
         raise ValueError("downcoef only supports 1d data.")
     if part not in 'ad':
@@ -368,7 +368,7 @@ def upcoef(part, coeffs, wavelet, level=1, take=0):
     """
     # accept array_like input; make a copy to ensure a contiguous array
     dt = _check_dtype(coeffs)
-    coeffs = np.asarray(coeffs, dtype=dt, order='C')
+    coeffs = np.array(coeffs, dtype=dt, order='C', copy=True)
     if coeffs.ndim > 1:
         raise ValueError("upcoef only supports 1d coeffs.")
     wavelet = _as_wavelet(wavelet)
