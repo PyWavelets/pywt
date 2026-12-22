@@ -144,10 +144,12 @@ def cwt(data, scales, wavelet, sampling_period=1., method='conv', axis=-1,
     int_psi, x = integrate_wavelet(wavelet, precision=precision)
     int_psi = np.conj(int_psi) if wavelet.complex_cwt else int_psi
 
-    # convert int_psi, x to the same precision as the data
+    # convert int_psi to the same precision as the data
     dt_psi = dt_cplx if int_psi.dtype.kind == 'c' else dt
     int_psi = np.asarray(int_psi, dtype=dt_psi)
-    x = np.asarray(x, dtype=data.real.dtype)
+    # Rebuild the grid in double precision. In single precision the spacing
+    # x[1] - x[0] is too inexact to pick the right samples of int_psi below.
+    x = np.linspace(float(x[0]), float(x[-1]), x.size)
 
     if method == 'fft':
         size_scale0 = -1
