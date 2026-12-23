@@ -4,7 +4,7 @@ if m_dep.found()
 endif
 
 # Uses the `numpy-config` executable (or a user's numpy.pc pkg-config file).
-_numpy_dep = dependency('numpy', version: ['>=2.0', '<3'])
+_numpy_dep = dependency('numpy', version: ['>=2.1.3', '<3'])
 np_dep = declare_dependency(
   dependencies: _numpy_dep,
   # Don't use the deprecated NumPy C API. Define this to a fixed version

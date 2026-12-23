@@ -59,7 +59,7 @@ Installation
 ------------
 
 PyWavelets supports `Python`_ >=3.12, and is only dependent on `NumPy`_
-(supported versions are currently ``>=2.0.0,<3``). To pass all of the tests,
+(supported versions are currently ``>=2.1.3,<3``). To pass all of the tests,
 `Matplotlib`_ is also required.
 
 There are binary wheels for Intel Linux, Windows and macOS / OSX on PyPi.  If
