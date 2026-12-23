@@ -980,6 +980,30 @@ def test_fswavedecnresult():
     assert_equal(result.coeffs.ndim, data.ndim)
 
 
+def test_fswavedecnresult_copy():
+    data = np.arange(16 * 2 * 8, dtype=float).reshape(16, 2, 8)
+    result = pywt.fswavedecn(
+        data, ('haar', 'db2'), axes=[2, 0], levels=(1, 2),
+        mode=('periodization', 'symmetric'))
+    edited = result.copy()
+
+    assert_array_equal(edited.coeffs, result.coeffs)
+    assert not np.shares_memory(edited.coeffs, result.coeffs)
+    assert_equal(edited.modes, result.modes)
+    assert edited.wavelets[0] is result.wavelets[0]
+    assert_allclose(pywt.fswaverecn(edited), data, atol=1e-12)
+
+    edited.approx[:] = 0
+    edited[1, 2][:] = 0
+    edited.coeff_slices[0].clear()
+    edited.wavelets[0] = pywt.Wavelet('db3')
+    edited.axes[0] = 1
+    assert_equal(result.levels, [1, 2])
+    assert_equal(result.wavelet_names, ['haar', 'db2'])
+    assert_equal(result.axes, [2, 0])
+    assert_allclose(pywt.fswaverecn(result), data, atol=1e-12)
+
+
 def test_error_on_continuous_wavelet():
     # A ValueError is raised if a Continuous wavelet is selected
     data = np.ones((16, 16))
