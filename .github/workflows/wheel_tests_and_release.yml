@@ -179,18 +179,6 @@ jobs:
         with:
           architecture: x86
 
-      - name: Set up MSVC (64-bit)
-        if: matrix.cibw_arch == 'AMD64'
-        uses: bus1/cabuild/action/msdevshell@v1
-        with:
-          architecture: x64
-
-      - name: Set up MSVC (ARM64)
-        if: matrix.cibw_arch == 'ARM64'
-        uses: bus1/cabuild/action/msdevshell@v1
-        with:
-          architecture: arm64
-
       - name: Build wheels
         uses: pypa/cibuildwheel@v4.4.0
         with:

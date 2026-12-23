@@ -3,8 +3,6 @@
 +===============+=================+
 | GitHub        | |ghactions_ci|  |
 +---------------+-----------------+
-| Appveyor      | |appveyor_ci|   |
-+---------------+-----------------+
 | Read the Docs | |read_the_docs| |
 +---------------+-----------------+
 
@@ -12,11 +10,6 @@
 .. |ghactions_ci| image:: https://github.com/PyWavelets/pywt/actions/workflows/tests.yml/badge.svg?branch=main
    :alt: Build Status
    :target: https://github.com/PyWavelets/pywt/actions/workflows/tests.yml?query=branch%3Amain
-
-.. |appveyor_ci| image:: https://ci.appveyor.com/api/projects/status/github/PyWavelets/pywt
-   :align: middle
-   :target: https://ci.appveyor.com/project/PyWavelets/pywt
-   :alt: Appveyor Status
 
 .. |read_the_docs| image:: https://readthedocs.org/projects/pywavelets/badge/?version=latest
    :align: middle
