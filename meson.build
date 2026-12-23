@@ -1,7 +1,7 @@
 project(
   'PyWavelets',
   'c', 'cython',
-  version: '1.11.0.dev0',
+  version: run_command('util/version_utils.py', check: true).stdout().strip(),
   license: 'MIT',
   meson_version: '>= 1.4.0',
   default_options: [

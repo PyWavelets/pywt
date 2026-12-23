@@ -21,17 +21,26 @@ py.install_sources(
   subdir: 'pywt'
 )
 
-generate_version = custom_target(
-  'generate-version',
-  install: true,
-  build_always_stale: true,
-  build_by_default: true,
-  output: 'version.py',
-  input: '../util/version_utils.py',
-  command: [py, '@INPUT@', '--source-root', '@SOURCE_ROOT@'],
-  install_dir: py.get_install_dir() / 'pywt',
-  install_tag: 'python-runtime',
+# Preserve the checkout's revision when building wheels from an sdist.
+meson.add_dist_script(
+  py, files('../util/version_utils.py'), '--meson-dist', '--write', 'pywt/version.py',
 )
+
+if fs.exists('version.py')
+  py.install_sources('version.py', subdir: 'pywt')
+else
+  custom_target(
+    'generate-version',
+    install: true,
+    build_always_stale: true,
+    build_by_default: true,
+    output: 'version.py',
+    input: '../util/version_utils.py',
+    command: [py, '@INPUT@', '--write', '@OUTPUT@'],
+    install_dir: py.get_install_dir() / 'pywt',
+    install_tag: 'python-runtime',
+  )
+endif
 
 cc = meson.get_compiler('c')
 
