@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         runs-on: [ubuntu-latest] # Arm runner tested separately, see below
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.12", "3.14", "3.14t", "3.15", "3.15t"]
         MINIMUM_REQUIREMENTS: [0]
         USE_SDIST: [0]
         REFGUIDE_CHECK: [1]
@@ -58,7 +58,7 @@ jobs:
           - runs-on: ubuntu-latest
             python-version: "3.12"
           - runs-on: ubuntu-latest
-            python-version: "3.15-dev"
+            python-version: "3.15"
             USE_SDIST: 1
             INSTALL_MATPLOTLIB: 0
             OPTIONS_NAME: "install-from-sdist"
@@ -148,43 +148,13 @@ jobs:
           fi
           popd
 
-  test_pywavelets_linux_free_threaded:
-    name: Linux / Python ${{ matrix.python-version }} / free-threaded
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14t", "3.15t-dev"]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-
-      - name: Build package
-        run: |
-          pip install --upgrade pip build
-          pip install cython numpy meson-python ninja pytest
-          pip install . -v --no-build-isolation
-
-      - name: Run tests
-        run: |
-          # Move out of source directory to avoid finding local pywt
-          cd demo
-          pytest --pyargs pywt
-
   test_pywavelets_macos:
     name: macOS / Python ${{ matrix.python-version }} / ${{ matrix.OPTIONS_NAME }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.12", "3.14"]
+        python-version: ["3.12", "3.14", "3.15"]
         MINIMUM_REQUIREMENTS: [0]
         PIP_FLAGS: [""]
         OPTIONS_NAME: ["default"]
