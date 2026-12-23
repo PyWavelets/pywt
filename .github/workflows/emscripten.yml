@@ -24,14 +24,11 @@ on:
     - cron: "0 3 3,17 * *"
 
 permissions:
-  contents: read # to fetch code (actions/checkout)
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
-
-env:
-  FORCE_COLOR: 3
 
 jobs:
   build_wasm_emscripten:
@@ -41,24 +38,24 @@ jobs:
     if: github.repository == 'PyWavelets/pywt'
     steps:
       - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Build and test PyWavelets
-        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_PLATFORM: pyodide
 
-        # https://anaconda.org/scientific-python-nightly-wheels/pywavelets
-        # WARNING: this job will overwrite existing wheels.
-      - name: Push wheels to Anaconda PyPI index
+      # https://anaconda.org/scientific-python-nightly-wheels/pywavelets
+      # WARNING: this job will overwrite existing wheels.
+      - name: Upload nightly wheels to Anaconda
         if: >-
           github.repository == 'PyWavelets/pywt' &&
           ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
           (github.event_name == 'workflow_dispatch' && github.event.inputs.push_wheels == 'true') ||
           github.event_name == 'schedule')
-        uses: scientific-python/upload-nightly-action@5a74a2a4ec19d7ab8b5317c1cdd356c150d92cd0 # 0.6.6
+        uses: scientific-python/upload-nightly-action@0.6.6
         with:
           artifacts_path: wheelhouse/
           anaconda_nightly_upload_token: ${{ secrets.ANACONDA_ORG_UPLOAD_TOKEN }}
