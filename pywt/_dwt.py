@@ -479,6 +479,8 @@ def pad(x, pad_widths, mode):
             vp = vector
             r_edge = npad_l + vsize_nonpad - 1
             l_edge = npad_l
+            # Negate in the array's dtype instead of multiplying by the
+            # Python scalar -1, which cannot be cast to an unsigned dtype.
             # width of each reflected segment
             seg_width = vsize_nonpad
             # flip reflected segments on the right of the original signal
@@ -487,7 +489,8 @@ def pad(x, pad_widths, mode):
                 segment_slice = slice(r_edge + 1,
                                       min(r_edge + 1 + seg_width, vp.size))
                 if n % 2:
-                    vp[segment_slice] *= -1
+                    segment = vp[segment_slice]
+                    np.negative(segment, out=segment)
                 r_edge += seg_width
                 n += 1
 
@@ -496,7 +499,8 @@ def pad(x, pad_widths, mode):
             while l_edge >= 0:
                 segment_slice = slice(max(0, l_edge - seg_width), l_edge)
                 if n % 2:
-                    vp[segment_slice] *= -1
+                    segment = vp[segment_slice]
+                    np.negative(segment, out=segment)
                 l_edge -= seg_width
                 n += 1
             return vector
