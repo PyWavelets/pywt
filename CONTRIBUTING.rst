@@ -32,6 +32,12 @@ Coding guidelines
     have available yourself.  An extensive description of how to write unit
     tests is given in the NumPy `testing guidelines`_.
 
+    In an activated virtual environment, install the development dependencies
+    with uv and run the test suite with Spin from the repository root::
+
+        uv pip install --group dev
+        spin test
+
 2. Documentation
     Clear and complete documentation is essential in order for users to be able
     to find and understand the code.  Documentation for individual functions
@@ -48,11 +54,8 @@ Coding guidelines
 3. Code style
     Uniformity of style in which code is written is important to others trying
     to understand the code.  PyWavelets follows the standard Python guidelines
-    for code style, `PEP8`_.  In order to check that your code conforms to
-    PEP8, you can use the `pep8 package`_ style checker.  Most IDEs and text
-    editors have settings that can help you follow PEP8, for example by
-    translating tabs by four spaces.  Using `pyflakes`_ to check your code is
-    also a good idea.
+    for code style, `PEP8`_.  To check your changes with Ruff, run
+    ``uvx ruff check`` from the repository root.
 
 
 Updating GitHub Actions
@@ -69,15 +72,11 @@ GitHub CLI (install the extension once)::
 Review and commit ``.github/workflows/actions.lock`` with the workflow changes.
 For an offline coverage check, use ``gh actions-lock --verify-local``.
 
-.. _PEP8: http://www.python.org/dev/peps/pep-0008/
-
-.. _pep8 package: http://pypi.python.org/pypi/pep8
+.. _PEP8: https://peps.python.org/pep-0008/
 
 .. _numpydoc docstring guide: https://numpydoc.readthedocs.io/en/latest/
 
 .. _doctest: http://www.doughellmann.com/PyMOTW/doctest/
-
-.. _pyflakes: http://pypi.python.org/pypi/pyflakes
 
 .. _testing guidelines: https://github.com/numpy/numpy/blob/main/doc/TESTS.rst.txt
 
