@@ -10,7 +10,7 @@ on:
       - v1.**
 
 permissions:
-  contents: read # to fetch code (actions/checkout)
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -19,7 +19,6 @@ concurrency:
 env:
   # Coloured output for GitHub Actions
   FORCE_COLOR: 3
-  # Some common environment variables for both GNU/Linux and macOS jobs
   MPLBACKEND: Agg
   NUMPY_MIN: numpy==2.0.0
   CYTHON_MIN: cython==3.2.5
@@ -28,10 +27,9 @@ env:
 
 jobs:
   test_pywavelets_linux:
-    name: ${{ matrix.runs-on }}-cp${{ matrix.python-version }}-${{ matrix.OPTIONS_NAME }}
+    name: ${{ matrix.runs-on }} / Python ${{ matrix.python-version }} / ${{ matrix.OPTIONS_NAME || 'default' }}
     runs-on: ${{ matrix.runs-on }}
     strategy:
-      # Ensure that a wheel builder finishes even if another fails
       fail-fast: false
       matrix:
         runs-on: [ubuntu-latest] # Arm runner tested separately, see below
@@ -72,17 +70,19 @@ jobs:
             python-version: "3.14"
             OPTIONS_NAME: "editable-install"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python-version}}
+          python-version: ${{ matrix.python-version }}
           allow-prereleases: true
 
       - name: Build package
         env:
-          VERSION: ${{ matrix.python-version }}
           MINIMUM_REQUIREMENTS: ${{ matrix.MINIMUM_REQUIREMENTS }}
           PIP_FLAGS: ${{ matrix.PIP_FLAGS }}
           USE_SDIST: ${{ matrix.USE_SDIST }}
@@ -90,13 +90,6 @@ jobs:
           INSTALL_MATPLOTLIB: ${{ matrix.INSTALL_MATPLOTLIB }}
           OPTIONS_NAME: ${{ matrix.OPTIONS_NAME }}
         run: |
-          uname -a
-          df -h
-          ulimit -a
-          # ccache -s
-          which python
-          python --version
-          # sudo apt-get install libatlas-base-dev
           pip install --upgrade pip build
           # Set numpy version first, other packages link against it
           if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
@@ -111,23 +104,22 @@ jobs:
               pip install ${PIP_FLAGS} matplotlib
           fi
 
-            set -o pipefail
-            if [ "${USE_SDIST}" == "1" ]; then
-                python -m build --sdist
-                pip install dist/pyw*.tar.gz -v
-            elif [ "${REFGUIDE_CHECK}" == "1" ]; then
-                pip install sphinx numpydoc scipy-doctest
-                pip install . -v
-            elif [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-                pip install . -v --no-build-isolation
-            elif [ "${OPTIONS_NAME}" == "struct-complex" ]; then
-                pip install . -v -Csetup-args=-Dc_args=-DPYWT_TEST_STRUCT_COMPLEX
-            else
-                pip install . -v
-            fi
+          if [ "${USE_SDIST}" == "1" ]; then
+              python -m build --sdist
+              pip install dist/pyw*.tar.gz -v
+          elif [ "${REFGUIDE_CHECK}" == "1" ]; then
+              pip install sphinx numpydoc scipy-doctest
+              pip install . -v
+          elif [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
+              pip install . -v --no-build-isolation
+          elif [ "${OPTIONS_NAME}" == "struct-complex" ]; then
+              pip install . -v -Csetup-args=-Dc_args=-DPYWT_TEST_STRUCT_COMPLEX
+          else
+              pip install . -v
+          fi
 
           if [ "${OPTIONS_NAME}" == "editable-install" ]; then
-              pip install meson-python>=0.16.0 matplotlib pytest ninja
+              pip install "meson-python>=0.18.0" matplotlib pytest ninja
               pip install -e . --no-build-isolation
           fi
 
@@ -157,19 +149,22 @@ jobs:
           popd
 
   test_pywavelets_linux_free_threaded:
-    name: linux-cp${{ matrix.python-version }}-default
+    name: Linux / Python ${{ matrix.python-version }} / free-threaded
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.14t", "3.15t-dev"]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python-version}}
+          python-version: ${{ matrix.python-version }}
 
       - name: Build package
         run: |
@@ -184,50 +179,42 @@ jobs:
           pytest --pyargs pywt
 
   test_pywavelets_macos:
-    name: macos-cp${{ matrix.python-version }}-${{ matrix.OPTIONS_NAME }}
+    name: macOS / Python ${{ matrix.python-version }} / ${{ matrix.OPTIONS_NAME }}
     runs-on: macos-latest
     strategy:
-      # Ensure that a wheel builder finishes even if another fails
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.14"]
         MINIMUM_REQUIREMENTS: [0]
-        USE_SDIST: [0]
-        REFGUIDE_CHECK: [0]
         PIP_FLAGS: [""]
         OPTIONS_NAME: ["default"]
         include:
           - python-version: "3.12"
             MINIMUM_REQUIREMENTS: 1
-            OPTIONS_NAME: "osx-minimum-req"
+            OPTIONS_NAME: "minimum-req"
           - python-version: "3.14"
             PIP_FLAGS: "--pre"
             OPTIONS_NAME: "pre-releases"
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python-version}}
+          python-version: ${{ matrix.python-version }}
           allow-prereleases: true
 
       - name: Build package
         env:
-          VERSION: ${{ matrix.python-version }}
           MINIMUM_REQUIREMENTS: ${{ matrix.MINIMUM_REQUIREMENTS }}
           PIP_FLAGS: ${{ matrix.PIP_FLAGS }}
-          USE_SDIST: ${{ matrix.USE_SDIST }}
-          REFGUIDE_CHECK: ${{ matrix.REFGUIDE_CHECK }}
           CC: /usr/bin/clang
           CXX: /usr/bin/clang++
         run: |
-          uname -a
-          df -h
-          ulimit -a
-          which python
-          python --version
           pip install --upgrade pip build
           # Set numpy version first, other packages link against it
           if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
@@ -238,38 +225,15 @@ jobs:
           fi
           pip install ${PIP_FLAGS} matplotlib pytest
 
-            set -o pipefail
-            if [ "${USE_SDIST}" == "1" ]; then
-                python -m build --sdist
-                pip install pywavelets* -v
-            elif [ "${REFGUIDE_CHECK}" == "1" ]; then
-                pip install sphinx numpydoc scipy-doctest
-                pip install . -v
-            elif [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-                pip install . -v --no-build-isolation
-            else
-                pip install . -v
-            fi
+          if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
+              pip install . -v --no-build-isolation
+          else
+              pip install . -v
+          fi
 
       - name: Run tests
-        env:
-          PIP_FLAGS: ${{ matrix.PIP_FLAGS }}
-          USE_SDIST: ${{ matrix.USE_SDIST }}
-          REFGUIDE_CHECK: ${{ matrix.REFGUIDE_CHECK }}
-        run: |
-          # Move out of source directory to avoid finding local pywt
-          pushd demo
-          if [ "${USE_SDIST}" == "1" ]; then
-              pytest --pyargs pywt
-              python ../pywt/tests/test_doc.py
-          elif [ "${REFGUIDE_CHECK}" == "1" ]; then
-              # doctests docstrings
-              pytest --doctest-modules --doctest-only-doctests=true --pyargs pywt -v  --doctest-collect=api
-              pytest --doctest-modules --doctest-only-doctests=true --pyargs pywt.data -v
-          else
-              pytest --pyargs pywt
-          fi
-          popd
+        working-directory: demo
+        run: pytest --pyargs pywt
 
   clang_ASan_UBSan:
     name: Test under ASan and UBSan
@@ -286,10 +250,11 @@ jobs:
       # unsupported). Without this, every Python subprocess spawned during the build exits
       # non-zero over small leaks in CPython's own startup/import code - which breaks meson's
       # `run_command(py, ..., check: true)` probe for numpy's include dir. Leak checking for
-      # the test run itself is configured in the "Test" step below.
+      # the test run itself is configured in the test step below.
       ASAN_OPTIONS: detect_leaks=0
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
           fetch-tags: true
@@ -319,7 +284,7 @@ jobs:
           # -j2 rather than -j4: ASan builds are memory-hungry and OOM in CI otherwise
           spin build -j2 -- -Db_sanitize=address,undefined -Db_lundef=false
 
-      - name: Test
+      - name: Run tests with sanitizers
         run: |
           # pass -s to pytest to see ASAN errors and warnings, otherwise pytest captures them
           export ASAN_OPTIONS=detect_leaks=0:symbolize=1:strict_init_order=true:allocator_may_return_null=1:use_sigaltstack=0
