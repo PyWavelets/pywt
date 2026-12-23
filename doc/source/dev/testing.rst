@@ -21,42 +21,26 @@ does not break the build.
 Running tests locally
 ---------------------
 
-Tests are implemented with `pytest`_, so use one of:
+To build and test a checkout with a specific Python version, run these
+commands from the repository root. Replace ``3.12`` with the version you
+want to test.
 
 .. code-block:: bash
 
-    pytest --pyargs pywt -v
+    uv venv --python 3.12
+    source .venv/bin/activate
+    uv pip install --group test .
+    cd demo
+    python -m pytest --pyargs pywt -v
 
-There are also older doctests that can be run by performing the following from
-the root of the project source.
+On Windows, activate the environment with ``.venv\Scripts\Activate.ps1``
+in PowerShell. Running `pytest`_ from ``demo`` ensures Python imports the
+installed package.
 
-.. code-block:: bash
-
-    python pywt/tests/test_doc.py
-    cd doc
-    make doctest
-
-Additionally the examples in the demo subfolder can be checked by running:
-
-.. code-block:: bash
-
-    python util/refguide_check.py
-
-Note: doctests require `Matplotlib`_ in addition to the usual dependencies.
-
-
-Running tests with Tox
-----------------------
-
-There's also a config file for running tests with `Tox`_ (``pip install tox``).
-For example, to run tests for Python 3.10, Python 3.11, and 3.12, use
+To check the documentation examples from the same directory, run:
 
 .. code-block:: bash
 
-    tox -e py310,py311,py312
-
-For more information see the `Tox`_ documentation.
+    python ../pywt/tests/test_doc.py
 
 .. _pytest: https://pytest.org
-.. _Tox: https://tox.readthedocs.io/en/latest/
-.. _Matplotlib: https://matplotlib.org

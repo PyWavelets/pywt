@@ -113,6 +113,21 @@ jobs:
           cd ..
           sphinx-build -b html -W --keep-going -d _build/doctrees doc/source doc/build
 
+  wheel:
+    name: Build and test a Linux wheel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build and test with cibuildwheel
+        uses: pypa/cibuildwheel@v4.4.0
+        env:
+          CIBW_BUILD: cp315-manylinux_x86_64
+
   clang_ASan_UBSan:
     name: Test under ASan and UBSan
     runs-on: ubuntu-latest
