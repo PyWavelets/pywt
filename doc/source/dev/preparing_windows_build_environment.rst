@@ -7,8 +7,8 @@ Preparing Windows build environment
 To start developing PyWavelets code on Windows you will have to install a C
 compiler and prepare the build environment. PyWavelets can be built with all
 commonly used compilers on Windows (MSVC, Clang-cl, MinGW-w64, Intel C
-compilers). PyWavelets' own CI jobs use MSVC; the ``appveyor.yml``
-configuration file may be a helpful reference if you want to use MSVC locally.
+compilers). The Windows jobs in ``.github/workflows/tests.yml`` show how
+to build PyWavelets with MSVC and clang-cl.
 
 After completing these steps continue with
 :ref:`Installing build dependencies <dev-installing-build-dependencies>`.

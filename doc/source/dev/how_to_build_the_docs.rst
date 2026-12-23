@@ -3,13 +3,10 @@
 How to build the docs locally
 =============================
 
-After preparing your Windows or Linux environment, install Spin and Ninja::
+Install the build tools, Spin and documentation dependencies from the
+repository root using pip 25.1 or later::
 
-    pip install spin ninja
-
-Then install the documentation-related dependencies::
-
-    pip install -r util/readthedocs/requirements.txt
+    python -m pip install --group build --group dev-cli --group doc
 
 Then tell Spin to build the Sphinx documentation::
 

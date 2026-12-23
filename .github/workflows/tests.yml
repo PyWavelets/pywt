@@ -16,155 +16,46 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
-env:
-  # Coloured output for GitHub Actions
-  FORCE_COLOR: 3
-  MPLBACKEND: Agg
-  NUMPY_MIN: numpy==2.0.0
-  CYTHON_MIN: cython==3.2.5
-  MESON_MIN: meson==1.4.0
-  MESON_PYTHON_MIN: meson-python==0.18.0
-
 jobs:
-  test_pywavelets_linux:
-    name: ${{ matrix.runs-on }} / Python ${{ matrix.python-version }} / ${{ matrix.OPTIONS_NAME || 'default' }}
-    runs-on: ${{ matrix.runs-on }}
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }} / ${{ matrix.mode }}
+    runs-on: ${{ matrix.os }}
+    env:
+      MPLBACKEND: Agg
     strategy:
       fail-fast: false
       matrix:
-        runs-on: [ubuntu-latest] # Arm runner tested separately, see below
-        python-version: ["3.12", "3.14", "3.14t", "3.15", "3.15t"]
-        MINIMUM_REQUIREMENTS: [0]
-        USE_SDIST: [0]
-        REFGUIDE_CHECK: [1]
-        INSTALL_MATPLOTLIB: [1]
-        PIP_FLAGS: [""]
-        OPTIONS_NAME: ["default"]
-        include:
-          # Linux arm64
-          - runs-on: ubuntu-22.04-arm
-            python-version: "3.14"
-          # Linux arm64, MSVC-style struct complex types forced, to exercise
-          # the operator-free complex code path on a C99-complex compiler
-          # (see PYWT_TEST_STRUCT_COMPLEX in pywt/_extensions/c/common.h)
-          - runs-on: ubuntu-22.04-arm
-            python-version: "3.14"
-            OPTIONS_NAME: "struct-complex"
-          # Linux amd64
-          - runs-on: ubuntu-latest
-            python-version: "3.12"
-            MINIMUM_REQUIREMENTS: 1
-            OPTIONS_NAME: "minimum-req"
-          - runs-on: ubuntu-latest
-            python-version: "3.12"
-          - runs-on: ubuntu-latest
-            python-version: "3.15"
-            USE_SDIST: 1
-            INSTALL_MATPLOTLIB: 0
-            OPTIONS_NAME: "install-from-sdist"
-          - runs-on: ubuntu-latest
-            python-version: "3.14"
-            PIP_FLAGS: "--pre"
-            OPTIONS_NAME: "pre-releases"
-          - runs-on: ubuntu-latest
-            python-version: "3.14"
-            OPTIONS_NAME: "editable-install"
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
-
-      - name: Build package
-        env:
-          MINIMUM_REQUIREMENTS: ${{ matrix.MINIMUM_REQUIREMENTS }}
-          PIP_FLAGS: ${{ matrix.PIP_FLAGS }}
-          USE_SDIST: ${{ matrix.USE_SDIST }}
-          REFGUIDE_CHECK: ${{ matrix.REFGUIDE_CHECK }}
-          INSTALL_MATPLOTLIB: ${{ matrix.INSTALL_MATPLOTLIB }}
-          OPTIONS_NAME: ${{ matrix.OPTIONS_NAME }}
-        run: |
-          pip install --upgrade pip build
-          # Set numpy version first, other packages link against it
-          if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-              pip install ${MESON_MIN} ${MESON_PYTHON_MIN} ninja
-              pip install ${CYTHON_MIN} ${NUMPY_MIN}
-          else
-              pip install ${PIP_FLAGS} cython
-              pip install ${PIP_FLAGS} numpy
-          fi
-          pip install ${PIP_FLAGS} pytest
-          if [ "${INSTALL_MATPLOTLIB}" != "0" ]; then
-              pip install ${PIP_FLAGS} matplotlib
-          fi
-
-          if [ "${USE_SDIST}" == "1" ]; then
-              python -m build --sdist
-              pip install dist/pyw*.tar.gz -v
-          elif [ "${REFGUIDE_CHECK}" == "1" ]; then
-              pip install sphinx numpydoc scipy-doctest
-              pip install . -v
-          elif [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-              pip install . -v --no-build-isolation
-          elif [ "${OPTIONS_NAME}" == "struct-complex" ]; then
-              pip install . -v -Csetup-args=-Dc_args=-DPYWT_TEST_STRUCT_COMPLEX
-          else
-              pip install . -v
-          fi
-
-          if [ "${OPTIONS_NAME}" == "editable-install" ]; then
-              pip install "meson-python>=0.18.0" matplotlib pytest ninja
-              pip install -e . --no-build-isolation
-          fi
-
-      - name: Run tests
-        env:
-          USE_SDIST: ${{ matrix.USE_SDIST }}
-          REFGUIDE_CHECK: ${{ matrix.REFGUIDE_CHECK }}
-          OPTIONS_NAME: ${{ matrix.OPTIONS_NAME }}
-        run: |
-          set -o pipefail
-          # Move out of source directory to avoid finding local pywt
-          pushd demo
-          if [ "${USE_SDIST}" == "1" ]; then
-              pytest --pyargs pywt
-              python ../pywt/tests/test_doc.py
-          elif [ "${REFGUIDE_CHECK}" == "1" ]; then
-              # doctest docstrings
-              pytest --doctest-modules --pyargs pywt -v  --doctest-collect=api
-              # Run Sphinx HTML docs builder, converting warnings to errors
-              # Move back out of demo/ to root directory
-              cd ..
-              pip install -r util/readthedocs/requirements.txt
-              sphinx-build -b html -W --keep-going -d _build/doctrees doc/source doc/build
-          else
-              pytest --pyargs pywt
-          fi
-          popd
-
-  test_pywavelets_macos:
-    name: macOS / Python ${{ matrix.python-version }} / ${{ matrix.OPTIONS_NAME }}
-    runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.12", "3.14", "3.15"]
-        MINIMUM_REQUIREMENTS: [0]
-        PIP_FLAGS: [""]
-        OPTIONS_NAME: ["default"]
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - macos-15
+          - windows-latest
+          - windows-11-arm
+        python-version: ["3.12", "3.15t"]
         include:
           - python-version: "3.12"
-            MINIMUM_REQUIREMENTS: 1
-            OPTIONS_NAME: "minimum-req"
-          - python-version: "3.14"
-            PIP_FLAGS: "--pre"
-            OPTIONS_NAME: "pre-releases"
+            mode: minimum
+            windows-cc: cl
+          - python-version: "3.15t"
+            mode: latest
+            windows-cc: clang-cl
+          - os: windows-latest
+            build-args: -Csetup-args=--vsenv
+          - os: windows-11-arm
+            build-args: -Csetup-args=--vsenv
+          # Exercise MSVC-style complex arithmetic on a C99 compiler.
+          - os: ubuntu-24.04-arm
+            python-version: "3.15t"
+            build-args: -Csetup-args=-Dc_args=-DPYWT_TEST_STRUCT_COMPLEX
+          - os: ubuntu-latest
+            python-version: "3.13"
+            mode: editable
+          - os: ubuntu-latest
+            python-version: "3.14"
+            mode: prereleases
+          - os: ubuntu-latest
+            python-version: "3.15"
+            mode: sdist
 
     steps:
       - name: Check out repository
@@ -172,38 +63,55 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7.1.0
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
-          allow-prereleases: true
+          activate-environment: true
 
-      - name: Build package
-        env:
-          MINIMUM_REQUIREMENTS: ${{ matrix.MINIMUM_REQUIREMENTS }}
-          PIP_FLAGS: ${{ matrix.PIP_FLAGS }}
-          CC: /usr/bin/clang
-          CXX: /usr/bin/clang++
+      - name: Select ${{ matrix.windows-cc }} as the Windows C compiler
+        if: runner.os == 'Windows'
+        run: echo "CC=${{ matrix.windows-cc }}" >> $env:GITHUB_ENV
+
+      - name: Install minimum build and runtime dependencies
+        if: matrix.mode == 'minimum'
+        # Use the first available wheel on each platform (notably Windows ARM64).
+        run: uv pip install --group build --resolution lowest --only-binary ":all:"
+
+      - name: Install build and test dependencies
+        run: >-
+          uv pip install --group test
+          ${{ matrix.mode != 'minimum' && '--group build' || '' }}
+          ${{ matrix.mode == 'prereleases' && '--prerelease allow' || '' }}
+
+      - name: Build and install PyWavelets
+        if: matrix.mode != 'sdist' && matrix.mode != 'editable'
+        run: uv pip install . -v --no-build-isolation ${{ matrix.build-args }}
+
+      - name: Install PyWavelets in editable mode
+        if: matrix.mode == 'editable'
+        run: uv pip install -e . -v --no-build-isolation
+
+      - name: Build and install the source distribution
+        if: matrix.mode == 'sdist'
         run: |
-          pip install --upgrade pip build
-          # Set numpy version first, other packages link against it
-          if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-              pip install ${MESON_MIN} ${MESON_PYTHON_MIN} ninja
-              pip install ${CYTHON_MIN} ${NUMPY_MIN}
-          else
-              pip install ${PIP_FLAGS} cython numpy
-          fi
-          pip install ${PIP_FLAGS} matplotlib pytest
-
-          if [ "${MINIMUM_REQUIREMENTS}" == "1" ]; then
-              pip install . -v --no-build-isolation
-          else
-              pip install . -v
-          fi
+          uv build --sdist
+          uv pip install dist/pyw*.tar.gz -v
 
       - name: Run tests
+        # Run outside the source tree to import the installed package.
         working-directory: demo
-        run: pytest --pyargs pywt
+        run: python -m pytest --pyargs pywt
+
+      - name: Check doctests and build documentation
+        if: matrix.mode == 'sdist'
+        run: |
+          uv pip install --group doc
+          cd demo
+          python ../pywt/tests/test_doc.py
+          python -m pytest --doctest-modules --pyargs pywt -v --doctest-collect=api
+          cd ..
+          sphinx-build -b html -W --keep-going -d _build/doctrees doc/source doc/build
 
   clang_ASan_UBSan:
     name: Test under ASan and UBSan
@@ -233,20 +141,18 @@ jobs:
       - name: Trust working directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Install NumPy dependencies from PyPI
-        run: |
-          pip install meson-python ninja cython
+      - name: Install build tools
+        run: python -m pip install --group build-tools
 
       - name: Build NumPy with ASan
         run: |
-          pip install numpy --no-binary numpy --no-build-isolation -Csetup-args="-Db_sanitize=address" -v
+          python -m pip install --group build --no-binary numpy --no-build-isolation -Csetup-args="-Db_sanitize=address" -v
           # pyenv only creates shims for newly installed scripts on rehash; without this
           # `numpy-config` is not on PATH and meson falls back to probing the interpreter
           pyenv rehash
 
-      - name: Install dependencies from PyPI
-        run: |
-          pip install spin pytest pytest-timeout
+      - name: Install Spin and test tools
+        run: python -m pip install --group dev-cli --group test-core
 
       - name: Build PyWavelets with ASan and UBSan
         run: |
