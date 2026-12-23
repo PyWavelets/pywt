@@ -55,6 +55,20 @@ Coding guidelines
     also a good idea.
 
 
+Updating GitHub Actions
+-----------------------
+
+Choose releases that are at least seven days old. After changing action
+references, run the following from the repository root with an authenticated
+GitHub CLI (install the extension once)::
+
+    gh extension install github/gh-actions-lock
+    gh actions-lock
+    gh actions-lock --verify
+
+Review and commit ``.github/workflows/actions.lock`` with the workflow changes.
+For an offline coverage check, use ``gh actions-lock --verify-local``.
+
 .. _PEP8: http://www.python.org/dev/peps/pep-0008/
 
 .. _pep8 package: http://pypi.python.org/pypi/pep8
