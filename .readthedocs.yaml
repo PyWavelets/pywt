@@ -3,10 +3,12 @@ build:
   os: "ubuntu-22.04"
   tools:
     python: "3.13"
+  jobs:
+    post_install:
+      - python -m pip install --group doc
 
 python:
   install:
-    - requirements: util/readthedocs/requirements.txt
     - method: pip
       path: .
 

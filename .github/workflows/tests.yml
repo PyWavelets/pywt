@@ -63,42 +63,40 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7.1.0
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
+          activate-environment: true
 
       - name: Select ${{ matrix.windows-cc }} as the Windows C compiler
         if: runner.os == 'Windows'
         run: echo "CC=${{ matrix.windows-cc }}" >> $env:GITHUB_ENV
 
-      - name: Upgrade pip
-        run: python -m pip install --upgrade pip
-
       - name: Install minimum build and runtime dependencies
         if: matrix.mode == 'minimum'
-        run: python -m pip install -r util/requirements-min.txt ninja pytest matplotlib
+        # Use the first available wheel on each platform (notably Windows ARM64).
+        run: uv pip install --group build --resolution lowest --only-binary ":all:"
 
       - name: Install build and test dependencies
-        if: matrix.mode != 'minimum'
         run: >-
-          python -m pip install ${{ matrix.mode == 'prereleases' && '--pre' || '' }}
-          cython numpy meson-python ninja pytest matplotlib
+          uv pip install --group test
+          ${{ matrix.mode != 'minimum' && '--group build' || '' }}
+          ${{ matrix.mode == 'prereleases' && '--prerelease allow' || '' }}
 
       - name: Build and install PyWavelets
         if: matrix.mode != 'sdist' && matrix.mode != 'editable'
-        run: python -m pip install . -v --no-build-isolation ${{ matrix.build-args }}
+        run: uv pip install . -v --no-build-isolation ${{ matrix.build-args }}
 
       - name: Install PyWavelets in editable mode
         if: matrix.mode == 'editable'
-        run: python -m pip install -e . -v --no-build-isolation
+        run: uv pip install -e . -v --no-build-isolation
 
       - name: Build and install the source distribution
         if: matrix.mode == 'sdist'
         run: |
-          python -m pip install build
-          python -m build --sdist
-          python -m pip install dist/pyw*.tar.gz -v
+          uv build --sdist
+          uv pip install dist/pyw*.tar.gz -v
 
       - name: Run tests
         # Run outside the source tree to import the installed package.
@@ -108,7 +106,7 @@ jobs:
       - name: Check doctests and build documentation
         if: matrix.mode == 'sdist'
         run: |
-          python -m pip install -r util/readthedocs/requirements.txt scipy-doctest
+          uv pip install --group doc
           cd demo
           python ../pywt/tests/test_doc.py
           python -m pytest --doctest-modules --pyargs pywt -v --doctest-collect=api
@@ -143,20 +141,18 @@ jobs:
       - name: Trust working directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      - name: Install NumPy dependencies from PyPI
-        run: |
-          pip install meson-python ninja cython
+      - name: Install build tools
+        run: python -m pip install --group build-tools
 
       - name: Build NumPy with ASan
         run: |
-          pip install numpy --no-binary numpy --no-build-isolation -Csetup-args="-Db_sanitize=address" -v
+          python -m pip install --group build --no-binary numpy --no-build-isolation -Csetup-args="-Db_sanitize=address" -v
           # pyenv only creates shims for newly installed scripts on rehash; without this
           # `numpy-config` is not on PATH and meson falls back to probing the interpreter
           pyenv rehash
 
-      - name: Install dependencies from PyPI
-        run: |
-          pip install spin pytest pytest-timeout
+      - name: Install Spin and test tools
+        run: python -m pip install --group dev-cli --group test-core
 
       - name: Build PyWavelets with ASan and UBSan
         run: |

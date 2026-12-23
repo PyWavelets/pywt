@@ -1,7 +1,0 @@
-# Minimum versions for building and running PyWavelets on Python 3.12.
-meson==1.4.0
-meson-python==0.18.0
-Cython==3.2.5
-# NumPy first published Windows ARM64 wheels in 2.3.0.
-numpy==2.0.0 ; sys_platform != "win32" or platform_machine != "ARM64"
-numpy==2.3.0 ; sys_platform == "win32" and platform_machine == "ARM64"

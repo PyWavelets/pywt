@@ -50,6 +50,50 @@ source = "https://github.com/PyWavelets/pywt"
 documentation = "https://pywavelets.readthedocs.io/"
 
 
+[dependency-groups]
+build-tools = [
+    "meson>=1.4.0",
+    "meson-python>=0.18.0",
+    "Cython>=3.2.5",
+    "ninja>=1.11.1",
+]
+build = [
+    { include-group = "build-tools" },
+    "numpy>=2.0.0,<3",
+]
+test-core = ["pytest", "pytest-timeout"]
+test = [
+    { include-group = "test-core" },
+    "matplotlib",
+]
+doc = [
+    "docutils",
+    # This kernel ships Pyodide 0.27.1 and PyWavelets 1.7.0.
+    "jupyterlite-pyodide-kernel==0.5.1",
+    "jupyterlite-sphinx>=0.18.0",
+    "jupytext",
+    "matplotlib",
+    "myst-nb",
+    "nbformat",
+    "numpydoc",
+    "pydata-sphinx-theme",
+    "scipy-doctest",
+    "sphinx>=7",
+    "sphinx-copybutton",
+    "sphinx-design",
+    "sphinx-togglebutton",
+]
+lint = ["pre-commit"]
+dev-cli = ["spin"]
+dev = [
+    { include-group = "build" },
+    { include-group = "test" },
+    { include-group = "doc" },
+    { include-group = "lint" },
+    { include-group = "dev-cli" },
+]
+
+
 [tool.cibuildwheel]
 build-verbosity = 2
 environment = {PIP_PREFER_BINARY = "1"}
