@@ -41,8 +41,8 @@ def _check_level(sizes, dec_lens, level):
             "Level value of %d is too low . Minimum level is 0." % level)
     elif level > max_level:
         warnings.warn(
-            f"Level value of {level} is too high: all coefficients will experience "
-             "boundary effects.")
+            f"Level {level} exceeds the recommended maximum of {max_level}. "
+            "Coefficients at this level may depend on signal extension.")
     return level
 
 
