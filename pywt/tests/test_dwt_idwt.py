@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import numpy as np
+import pytest
 from numpy.testing import assert_, assert_allclose, assert_array_equal, assert_raises
 
 import pywt
@@ -277,6 +278,24 @@ def test_pad_1d():
 
     assert_array_equal(pywt.pad(x, [(4, 4)], 'periodic'),
                        pywt.pad(x, (4, 4), 'periodic'))
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.uint32, np.uint64])
+@pytest.mark.parametrize(("widths", "expected"), [
+    ((0, 0), [1, 2, 3]),
+    ((2, 0), [-2, -1, 1, 2, 3]),
+    ((0, 2), [1, 2, 3, -3, -2]),
+    ((4, 6), [3, -3, -2, -1, 1, 2, 3, -3, -2, -1, 1, 2, 3]),
+])
+def test_pad_antisymmetric_unsigned(dtype, widths, expected):
+    x = np.array([1, 2, 3], dtype=dtype)
+    # The unpadded values and dtype are retained. Negated samples wrap as
+    # usual for unsigned NumPy arithmetic.
+    assert_array_equal(
+        pywt.pad(x, widths, 'antisymmetric'),
+        np.asarray(expected).astype(dtype),
+        strict=True,
+    )
 
 
 def test_pad_zero_width():
