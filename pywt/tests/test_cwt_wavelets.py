@@ -506,6 +506,29 @@ def test_cwt_method_fft_complex_data_real_wavelet(dtype, tol):
     assert_allclose(cfs_conv, cfs_fft, rtol=tol, atol=tol)
 
 
+@pytest.mark.parametrize('method', ['conv', 'fft'])
+@pytest.mark.parametrize('precision', [12, 14])
+@pytest.mark.parametrize('name', ['gaus1', 'mexh', 'cmor1.5-1.0', 'shan1-1'])
+def test_cwt_single_precision_matches_double(name, precision, method):
+    # The samples taken from the integrated wavelet must not depend on whether
+    # the data or the wavelet are in single precision.
+    rstate = np.random.RandomState(1)
+    data = rstate.randn(256)
+    scales = np.r_[1.0625, 2, 5, 10, 30, 50]
+    kwargs = {'method': method, 'precision': precision}
+
+    expected, _ = pywt.cwt(data, scales, name, **kwargs)
+    atol = 2e-4 * np.max(np.abs(expected))
+
+    cfs, _ = pywt.cwt(data.astype(np.float32), scales, name, **kwargs)
+    assert_equal(cfs.real.dtype, np.float32)
+    assert_allclose(cfs, expected, rtol=0, atol=atol)
+
+    wavelet = pywt.ContinuousWavelet(name, np.float32)
+    cfs, _ = pywt.cwt(data, scales, wavelet, **kwargs)
+    assert_allclose(cfs, expected, rtol=0, atol=atol)
+
+
 def test_cwt_normalization_convention():
     # cwt works in units of samples: with the scale a and the shift b both
     # given in samples, coefs[a, b] == 1/sqrt(a) * sum_n x[n] conj(psi((n-b)/a))
