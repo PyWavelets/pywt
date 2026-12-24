@@ -200,3 +200,24 @@ def test_threshold_zero_value_with_zeros():
         assert_(not np.isnan(out_soft).any())
         assert_(not np.isnan(out_garrote).any())
         assert_(not np.isnan(out_firm).any())
+
+
+def test_threshold_scalar():
+    for mode, expected in [('soft', 2), ('garrote', 3)]:
+        for data in (4.0, np.float32(4.0), np.array(4.0)):
+            result = pywt.threshold(data, 2, mode=mode)
+            assert_equal(result, expected)
+            assert_equal(np.shape(result), ())
+            assert_equal(np.asarray(result).dtype, np.asarray(data).dtype)
+
+        assert_equal(pywt.threshold(-4.0, 2, mode=mode), -expected)
+
+        for data in (4j, np.complex64(4j), np.array(4j)):
+            result = pywt.threshold(data, 2, mode=mode)
+            assert_equal(result, expected * 1j)
+            assert_equal(np.shape(result), ())
+            assert_equal(np.asarray(result).dtype, np.asarray(data).dtype)
+
+        assert_equal(pywt.threshold(0, 0, mode=mode), 0)
+        assert_equal(pywt.threshold(np.array(0), 2, mode=mode,
+                                    substitute=1), 1)
