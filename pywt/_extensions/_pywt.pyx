@@ -328,6 +328,52 @@ def DiscreteContinuousWavelet(name=u"", object filter_bank=None):
         return Wavelet(name, filter_bank)
 
 
+def _filter_products(dec, rec):
+    """Return the ordinary and alternating convolutions for one channel."""
+    # Two length-n inputs need 2*n - 1 samples for a linear convolution.
+    n = len(dec)
+    alt = dec.copy()
+    alt[1::2] *= -1
+    spectra = np.fft.rfft([dec, alt], 2 * n)
+    products = np.fft.irfft(spectra * np.fft.rfft(rec, 2 * n))
+    return products[:, :2 * n - 1]
+
+
+def _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi):
+    """Choose where to prepend (1) or append (0) the padding zero.
+
+    After downsampling and upsampling, the distortion and alias terms
+    each carry a factor of 1/2. For padded length n + 1 we need a unit
+    impulse at delay n and zero aliasing. Allow rounding of the taps
+    (e.g. the CDF 9/7 coefficients in gh-194).
+    """
+    n = len(dec_lo)
+    original = (0, 0, 0, 0)
+    order = [original, (1, 0, 0, 1)]
+    order.extend(c for c in np.ndindex(2, 2, 2, 2) if c not in order)
+
+    # Scoring is optional. Extreme taps can overflow even if all are finite.
+    with np.errstate(over='ignore', invalid='ignore', under='ignore'):
+        low = _filter_products(dec_lo, rec_lo)
+        high = _filter_products(dec_hi, rec_hi)
+        if not (np.isfinite(low).all() and np.isfinite(high).all()):
+            return original
+
+        for a, b, c, d in order:
+            distortion, alias = np.zeros((2, 2 * n + 1))
+            for channel, dec, rec in ((low, a, c), (high, b, d)):
+                # Both offsets shift the product. Only a leading analysis
+                # zero changes the sign of the alternating convolution.
+                start = dec + rec
+                stop = start + 2 * n - 1
+                distortion[start:stop] += channel[0]
+                alias[start:stop] += (-1 if dec else 1) * channel[1]
+            distortion[n] -= 2
+            if np.abs(distortion).sum() + np.abs(alias).sum() <= 2e-6:
+                return a, b, c, d
+    return original
+
+
 cdef public class Wavelet [type WaveletType, object WaveletObject]:
     """
     Wavelet(name, filter_bank=None) object describe properties of
@@ -346,6 +392,7 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
         cdef object family_code, family_number
         cdef object filters
         cdef pywt_index_t filter_length
+        cdef pywt_index_t off_dl, off_dh, off_rl, off_rh
         cdef object dec_lo, dec_hi, rec_lo, rec_hi
 
         if not name and filter_bank is None:
@@ -412,16 +459,23 @@ cdef public class Wavelet [type WaveletType, object WaveletObject]:
                 raise MemoryError("Could not allocate memory for given "
                                   "filter bank.")
 
-            # copy values to struct
-            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float)
-            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float)
-            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float)
-            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float)
+            # Odd banks get one extra zero-initialized slot per filter.
+            if filter_length % 2:
+                off_dl, off_dh, off_rl, off_rh = \
+                    _odd_bank_pad_offsets(dec_lo, dec_hi, rec_lo, rec_hi)
+            else:
+                off_dl = off_dh = off_rl = off_rh = 0
 
-            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double)
-            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double)
-            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double)
-            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double)
+            # copy values to struct
+            copy_object_to_float32_array(dec_lo, self.w.dec_lo_float + off_dl)
+            copy_object_to_float32_array(dec_hi, self.w.dec_hi_float + off_dh)
+            copy_object_to_float32_array(rec_lo, self.w.rec_lo_float + off_rl)
+            copy_object_to_float32_array(rec_hi, self.w.rec_hi_float + off_rh)
+
+            copy_object_to_float64_array(dec_lo, self.w.dec_lo_double + off_dl)
+            copy_object_to_float64_array(dec_hi, self.w.dec_hi_double + off_dh)
+            copy_object_to_float64_array(rec_lo, self.w.rec_lo_double + off_rl)
+            copy_object_to_float64_array(rec_hi, self.w.rec_hi_double + off_rh)
 
             self.name = name
 
