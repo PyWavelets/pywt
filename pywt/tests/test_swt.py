@@ -534,6 +534,20 @@ def test_iswt2_mixed_dtypes():
         assert_allclose(y, x, rtol=1e-3, atol=1e-3)
 
 
+@pytest.mark.parametrize('axes', [(-2, -1), (0, 1)])
+def test_iswt2_complex_coarse_detail(axes):
+    # The equivalent axis specifications exercise iswt2 and its iswtn path.
+    zeros = np.zeros((8, 8))
+    detail = zeros.copy()
+    detail[0, 0] = 1
+
+    def reconstruct(horizontal):
+        coeffs = [zeros, (horizontal, zeros, zeros), (zeros, zeros, zeros)]
+        return pywt.iswt2(coeffs, 'haar', axes=axes)
+
+    assert_allclose(reconstruct(1j * detail), 1j * reconstruct(detail))
+
+
 def test_iswtn_mixed_dtypes():
     # Mixed precision inputs give double precision output
     rstate = np.random.RandomState(0)

@@ -446,10 +446,9 @@ def iswt2(coeffs, wavelet, norm=False, axes=(-2, -1)):
             raise RuntimeError(
                 "Mismatch in shape of intermediate coefficient arrays")
 
-        # make sure output shares the common dtype
-        # (conversion of dtype for individual coeffs is handled within idwt2 )
-        common_dtype = np.result_type(*(
-            [dt, ] + [_check_dtype(c) for c in [cH, cV, cD]]))
+        # Include the approximation reconstructed from all coarser levels.
+        common_dtype = np.result_type(output.dtype, _check_dtype(cH),
+                                      _check_dtype(cV), _check_dtype(cD))
         if output.dtype != common_dtype:
             output = output.astype(common_dtype)
 
@@ -703,9 +702,9 @@ def iswtn(coeffs, wavelet, axes=None, norm=False):
         if not trim_approx:
             a = coeffs[j].pop('a'*ndim_transform)  # will restore later
         details = coeffs[j]
-        # make sure dtype matches the coarsest level approximation coefficients
-        common_dtype = np.result_type(*(
-            [dt, ] + [v.dtype for v in details.values()]))
+        # Include the approximation reconstructed from all coarser levels.
+        common_dtype = np.result_type(output.dtype,
+                                      *(v.dtype for v in details.values()))
         if output.dtype != common_dtype:
             output = output.astype(common_dtype)
 
