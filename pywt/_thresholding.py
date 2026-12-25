@@ -55,7 +55,12 @@ def nn_garrote(data, value, substitute=0):
 
 def hard(data, value, substitute=0):
     data = np.asarray(data)
-    cond = np.less(np.absolute(data), value)
+    magnitude = np.absolute(data)
+    if data.dtype.kind == 'i':
+        # abs(minimum) wraps in the signed dtype, but its unsigned
+        # representation contains the correct magnitude.
+        magnitude = magnitude.view(f'u{magnitude.itemsize}')
+    cond = np.less(magnitude, value)
     return np.where(cond, substitute, data)
 
 

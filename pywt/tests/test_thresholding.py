@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from numpy.testing import assert_, assert_allclose, assert_equal, assert_raises
 
 import pywt
@@ -98,6 +99,21 @@ def test_threshold():
 
     # invalid
     assert_raises(ValueError, pywt.threshold, data, 2, 'foo')
+
+
+@pytest.mark.parametrize('dtype', [np.int8, np.int16, np.int32, np.int64])
+def test_hard_threshold_signed_minimum(dtype):
+    limits = np.iinfo(dtype)
+    data = np.array([limits.min, limits.min + 1, -1, 0, limits.max], dtype=dtype)
+    threshold = -int(limits.min)
+    # The negative minimum has one more unit of magnitude than the maximum.
+    result = pywt.threshold(data, threshold, mode='hard', substitute=2)
+    assert_equal(result, [limits.min, 2, 2, 2, 2])
+    assert result.dtype == data.dtype
+
+    # At a threshold above that magnitude, the minimum should also be replaced.
+    result = pywt.threshold(data, threshold + 1, mode='hard')
+    assert_equal(result, np.zeros_like(data))
 
 
 def test_nonnegative_garotte():
