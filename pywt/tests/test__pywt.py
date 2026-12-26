@@ -42,7 +42,8 @@ def test_downcoef_complex():
 
 def test_downcoef_errs():
     # invalid part string (not 'a' or 'd')
-    assert_raises(ValueError, pywt.downcoef, 'f', np.ones(16), 'haar')
+    for part in ('f', '', 'ad'):
+        assert_raises(ValueError, pywt.downcoef, part, np.ones(16), 'haar')
 
 
 def test_compare_downcoef_coeffs():
@@ -90,7 +91,8 @@ def test_upcoef_complex():
 
 def test_upcoef_errs():
     # invalid part string (not 'a' or 'd')
-    assert_raises(ValueError, pywt.upcoef, 'f', np.ones(4), 'haar')
+    for part in ('f', '', 'ad'):
+        assert_raises(ValueError, pywt.upcoef, part, np.ones(4), 'haar')
 
 
 def test_upcoef_and_downcoef_1d_only():
