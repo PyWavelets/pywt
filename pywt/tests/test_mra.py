@@ -255,3 +255,54 @@ def test_mran_axes(axes, transform):
     y = pywt.imran(coeffs)
     rtol = tol_single if x3d.real.dtype.kind == 'f' else tol_double
     assert_allclose(x3d, y, rtol=rtol, atol=rtol)
+
+
+@pytest.mark.parametrize(
+    'forward,inverse,transform,shape',
+    [(pywt.mra, pywt.imra, 'dwt', (7,)),
+     (pywt.mra, pywt.imra, 'swt', (8,)),
+     (pywt.mra2, pywt.imra2, 'dwt2', (5, 7)),
+     (pywt.mra2, pywt.imra2, 'swt2', (4, 8)),
+     (pywt.mran, pywt.imran, 'dwtn', (3, 5, 7)),
+     (pywt.mran, pywt.imran, 'swtn', (4, 4, 8))],
+)
+@pytest.mark.parametrize('kind', ['list', 'tuple', 'array_protocol'])
+@pytest.mark.parametrize('level', [None, 1])
+@pytest.mark.parametrize('complex_data', [False, True])
+def test_mra_array_like(forward, inverse, transform, shape, kind,
+                        level, complex_data):
+    # All forward MRA APIs document array_like inputs. In the DWT cases
+    # the lengths are deliberately odd, to also exercise trimming.
+    x = np.arange(np.prod(shape)).reshape(shape)
+    if complex_data:
+        x = x + 1j * (x % 3)
+
+    def nested_tuple(value):
+        if isinstance(value, list):
+            return tuple(nested_tuple(item) for item in value)
+        return value
+
+    class ArrayLike:
+        # No shape attribute, but a valid NumPy array protocol input.
+        def __array__(self, dtype=None, copy=None):
+            return np.array(x, dtype=dtype, copy=copy)
+
+    if kind == 'list':
+        array_like = x.tolist()
+    elif kind == 'tuple':
+        array_like = nested_tuple(x.tolist())
+    else:
+        array_like = ArrayLike()
+
+    expected = forward(x, 'db1', level=level, transform=transform)
+    actual = forward(array_like, 'db1', level=level, transform=transform)
+    assert len(actual) == len(expected)
+    for got, want in zip(actual, expected):
+        if isinstance(want, dict):
+            assert got.keys() == want.keys()
+            for key in want:
+                assert_allclose(got[key], want[key], rtol=1e-12, atol=1e-12)
+        else:
+            assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+    assert_allclose(inverse(actual), x, rtol=1e-12, atol=1e-12)
+    assert_allclose(np.asarray(array_like), x, rtol=0, atol=0)
