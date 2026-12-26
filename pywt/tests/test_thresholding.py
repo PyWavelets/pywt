@@ -128,6 +128,22 @@ def test_nonnegative_garotte():
         assert_(np.all(gt_abs_garotte > np.abs(d_soft[gt])))
 
 
+def test_garrote_integer_squares():
+    data = np.array([0, 8, 16, 32], dtype=np.uint8)
+    assert_allclose(pywt.threshold(data, 8, 'garrote'), [0, 0, 12, 30])
+
+
+def test_garrote_extreme_scales():
+    for dtype in float_dtypes:
+        exponent = 80 if dtype in (np.float32, np.complex64) else 600
+        phase = 1j if dtype in (np.complex64, np.complex128) else 1
+        for scale in (2.0**exponent, 2.0**-exponent):
+            data = np.array([-2, 0, 0.5, 2], dtype=dtype) * phase * scale
+            result = pywt.threshold(data, scale, 'garrote')
+            assert_equal(result.dtype, data.dtype)
+            assert_allclose(result / scale, np.array([-1.5, 0, 0, 1.5]) * phase)
+
+
 def test_threshold_firm():
     thresh = 0.2
     thresh2 = 3 * thresh

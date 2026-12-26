@@ -38,10 +38,10 @@ def nn_garrote(data, value, substitute=0):
     data = np.asarray(data)
     magnitude = np.absolute(data)
 
-    with np.errstate(divide='ignore', invalid='ignore'):
-        # divide by zero okay as np.inf values get clipped, so ignore warning.
-        # 0/0 (value==0 and data==0) is invalid and yields NaN; zero those below.
-        thresholded = (1 - value**2/magnitude**2)
+    with np.errstate(divide='ignore', invalid='ignore', over='ignore'):
+        # Square the ratio to avoid overflow or underflow in either square.
+        # Infinite ratios clip to zero, and 0/0 is handled below.
+        thresholded = 1 - (value / magnitude)**2
         thresholded.clip(min=0, max=None, out=thresholded)
         thresholded = data * thresholded
     thresholded[magnitude == 0] = 0
