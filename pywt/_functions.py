@@ -222,6 +222,9 @@ def qmf(filt):
 
     """
     qm_filter = np.array(filt)[::-1]
+    if qm_filter.dtype.kind == 'u':
+        # Negating unsigned coefficients would wrap modulo the dtype range.
+        qm_filter = qm_filter.astype(np.promote_types(qm_filter.dtype, np.int8))
     qm_filter[1::2] = -qm_filter[1::2]
     return qm_filter
 
