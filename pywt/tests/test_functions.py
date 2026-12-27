@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
-from numpy.testing import assert_allclose, assert_almost_equal
+import numpy as np
+from numpy.testing import assert_allclose, assert_almost_equal, assert_array_equal
 
 import pywt
 
@@ -42,3 +43,15 @@ def test_intwave_orthogonal():
     # For x > 0.5, the integral is equal to (1 - x)
     # Ignore last point here, there x > 1 and something goes wrong
     assert_allclose(int_psi[~ix][:-1], 1 - x[~ix][:-1], atol=1e-10)
+
+
+def test_qmf_unsigned():
+    filt = np.array([1, 2, 255, 4], dtype=np.uint8)
+    assert_array_equal(pywt.qmf(filt), [4, -255, 2, -1])
+    assert_array_equal(filt, [1, 2, 255, 4])
+
+    # No signed NumPy integer can hold all uint64 coefficients.
+    high = np.array([2**63 + 1, 1], dtype=np.uint64)
+    result = pywt.qmf(high)
+    assert result.dtype == np.float64
+    assert result[1] == -float(high[0])
