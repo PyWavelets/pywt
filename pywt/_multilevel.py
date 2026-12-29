@@ -671,6 +671,15 @@ def _prepare_coeffs_axes(coeffs, axes):
     return coeffs, axes, ndim, ndim_transform
 
 
+def _packed_coeffs_dtype(coeffs):
+    dtypes = [coeffs[0].dtype]
+    dtypes.extend(d.dtype for level in coeffs[1:] for d in level.values()
+                  if d is not None)
+    if all(dtype == dtypes[0] for dtype in dtypes):
+        return dtypes[0]
+    return np.result_type(*dtypes)
+
+
 def coeffs_to_array(coeffs, padding=0, axes=None):
     """
     Arrange a wavelet coefficient list from ``wavedecn`` into a single array.
@@ -757,12 +766,13 @@ def coeffs_to_array(coeffs, padding=0, axes=None):
     arr_shape, is_tight_packing = _determine_coeff_array_shape(coeffs, axes)
 
     # preallocate output array
+    dtype = _packed_coeffs_dtype(coeffs)
     if padding is None:
         if not is_tight_packing:
             raise ValueError("array coefficients cannot be tightly packed")
-        coeff_arr = np.empty(arr_shape, dtype=a_coeffs.dtype)
+        coeff_arr = np.empty(arr_shape, dtype=dtype)
     else:
-        coeff_arr = np.full(arr_shape, padding, dtype=a_coeffs.dtype)
+        coeff_arr = np.full(arr_shape, padding, dtype=dtype)
 
     a_slices = tuple([slice(s) for s in a_shape])
     coeff_arr[a_slices] = a_coeffs
@@ -1083,7 +1093,7 @@ def ravel_coeffs(coeffs, axes=None):
 
     # preallocate output array
     arr_size = wavedecn_size(coeffs)
-    coeff_arr = np.empty((arr_size, ), dtype=a_coeffs.dtype)
+    coeff_arr = np.empty((arr_size, ), dtype=_packed_coeffs_dtype(coeffs))
 
     a_slice = slice(a_size)
     coeff_arr[a_slice] = a_coeffs.ravel()

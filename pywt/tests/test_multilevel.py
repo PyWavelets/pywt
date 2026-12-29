@@ -489,6 +489,23 @@ def test_wavedecn_coeff_reshape_axes_subset():
         assert_allclose(x1, x1r, rtol=1e-4, atol=1e-4)
 
 
+@pytest.mark.parametrize("detail_dtype", [np.float64, np.complex64])
+def test_pack_mixed_coefficient_dtypes(detail_dtype):
+    signal = np.random.default_rng(42).standard_normal(1024).astype(np.float32)
+    coeffs = pywt.wavedec(signal, 'db4', level=3)
+    details = coeffs[-1].astype(detail_dtype)
+    coeffs[-1] = details * (0.9 if detail_dtype == np.float64 else 1j)
+
+    arr, slices = pywt.coeffs_to_array(coeffs)
+    packed = pywt.array_to_coeffs(arr, slices, output_format='wavedec')
+    flat, slices, shapes = pywt.ravel_coeffs(coeffs)
+    unraveled = pywt.unravel_coeffs(flat, slices, shapes, output_format='wavedec')
+
+    for actual in (packed, unraveled):
+        for actual_band, original_band in zip(actual, coeffs):
+            assert_array_equal(actual_band, original_band)
+
+
 def test_coeffs_to_array_padding():
     rng = np.random.RandomState(1234)
     x1 = rng.randn(32, 32)
