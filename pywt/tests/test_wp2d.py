@@ -242,3 +242,10 @@ def test_wavelet_packet2d_pickle(tmpdir):
     with open(filename, 'rb') as f:
         packet2 = pickle.load(f)
     assert isinstance(packet2, pywt.WaveletPacket2D)
+
+    # non-default axes must survive the round-trip too
+    packet = pywt.WaveletPacket2D(np.arange(192).reshape(4, 6, 8), 'db1',
+                                   axes=(0, 2))
+    packet2 = pickle.loads(pickle.dumps(packet))
+    assert packet2.axes == packet.axes
+    assert packet2['a'].data.shape == packet['a'].data.shape
