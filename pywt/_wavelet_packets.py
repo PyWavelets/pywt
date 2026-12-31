@@ -729,7 +729,8 @@ class WaveletPacket(Node):
 
     def __reduce__(self):
         return (WaveletPacket,
-                (self.data, self.wavelet, self.mode, self.maxlevel))
+                (self.data, self.wavelet, self.mode, self.maxlevel,
+                 self.axes))
 
     def reconstruct(self, update=True):
         """
@@ -855,7 +856,8 @@ class WaveletPacket2D(Node2D):
 
     def __reduce__(self):
         return (WaveletPacket2D,
-                (self.data, self.wavelet, self.mode, self.maxlevel))
+                (self.data, self.wavelet, self.mode, self.maxlevel,
+                 self.axes))
 
     def reconstruct(self, update=True):
         """
