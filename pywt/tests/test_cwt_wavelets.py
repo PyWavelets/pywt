@@ -409,7 +409,7 @@ def test_cwt_batch(axis, method):
     scales = np.arange(1, 32)
 
     # non-batch transform as reference
-    [cfs1, f] = pywt.cwt(sst1, scales, wavelet, dt, method=method, axis=axis)
+    [cfs1, f] = pywt.cwt(sst1, scales, wavelet, dt, method=method, axis=-1)
 
     shape_in = sst.shape
     [cfs, f] = pywt.cwt(sst, scales, wavelet, dt, method=method, axis=axis)
@@ -428,6 +428,20 @@ def test_cwt_batch(axis, method):
     # batch result on stacked input is the same as stacked 1d result
     assert_almost_equal(cfs, np.stack((cfs1,) * n_batch, axis=batch_axis + 1),
                         decimal=12)
+
+
+@pytest.mark.parametrize('method', ['conv', 'fft'])
+@pytest.mark.parametrize('axis', [1, -2, 99, -99, np.int64(1)])
+def test_cwt_invalid_axis_1d(axis, method):
+    with pytest.raises(np.exceptions.AxisError):
+        pywt.cwt(np.arange(32), [1, 2], 'morl', method=method, axis=axis)
+
+
+@pytest.mark.parametrize('method', ['conv', 'fft'])
+@pytest.mark.parametrize('axis', [0.0, 1.0])
+def test_cwt_non_integer_axis_1d(axis, method):
+    with pytest.raises(TypeError):
+        pywt.cwt(np.arange(32), [1, 2], 'morl', method=method, axis=axis)
 
 
 def test_cwt_small_scales():

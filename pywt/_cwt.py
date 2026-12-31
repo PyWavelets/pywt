@@ -13,6 +13,7 @@ __all__ = ["cwt"]
 
 
 import numpy as np
+from numpy.lib.array_utils import normalize_axis_index
 
 
 def next_fast_len(n):
@@ -137,6 +138,7 @@ def cwt(data, scales, wavelet, sampling_period=1., method='conv', axis=-1,
 
     if not np.isscalar(axis):
         raise AxisError("axis must be a scalar.")
+    axis = normalize_axis_index(axis, data.ndim)
 
     dt_out = dt_cplx if wavelet.complex_cwt else dt
     out = np.empty((np.size(scales),) + data.shape, dtype=dt_out)
