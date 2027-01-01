@@ -778,6 +778,24 @@ def test_waverec_shape_mismatch_error():
     assert_raises(ValueError, pywt.waverec, c, 'haar', axis=1)
 
 
+@pytest.mark.parametrize('transform', [pywt.wavedec2, pywt.wavedecn,
+                                       pywt.fswavedecn])
+def test_multilevel_rejects_aliased_axes(transform):
+    data = np.ones((4, 8, 16))
+    with pytest.raises(ValueError, match='must be unique'):
+        transform(data, 'haar', axes=(2, -1))
+
+
+@pytest.mark.parametrize('dec, rec', [(pywt.wavedec2, pywt.waverec2),
+                                      (pywt.wavedecn, pywt.waverecn)])
+def test_multilevel_inverse_aliased_axes(dec, rec):
+    data = np.arange(4 * 8 * 16).reshape(4, 8, 16)
+    coeffs = dec(data, 'haar', axes=(1, -1), level=1)
+    assert_allclose(rec(coeffs, 'haar', axes=(1, -1)), data, atol=1e-12)
+    with pytest.raises(ValueError, match='must be unique'):
+        rec(coeffs, 'haar', axes=(1, -2))
+
+
 def test_wavedec2_axes_errors():
     data = np.ones((4, 4))
     # integer axes not allowed

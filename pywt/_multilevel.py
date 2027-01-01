@@ -28,6 +28,11 @@ __all__ = ['wavedec', 'waverec', 'wavedec2', 'waverec2', 'wavedecn',
            'wavedecn_shapes', 'fswavedecn', 'fswaverecn', 'FswavedecnResult']
 
 
+def _axes_are_unique(axes, ndim):
+    # Negative axes may refer to the same dimension as positive ones.
+    return len(axes) == len({ax if ax >= 0 else ax + ndim for ax in axes})
+
+
 def _check_level(sizes, dec_lens, level):
     if np.isscalar(sizes):
         sizes = (sizes, )
@@ -228,7 +233,7 @@ def wavedec2(data, wavelet, mode='symmetric', level=None, axes=(-2, -1)):
     axes = tuple(axes)
     if len(axes) != 2:
         raise ValueError("Expected 2 axes")
-    if len(axes) != len(set(axes)):
+    if not _axes_are_unique(axes, data.ndim):
         raise ValueError("The axes passed to wavedec2 must be unique.")
     try:
         axes_sizes = [data.shape[ax] for ax in axes]
@@ -300,13 +305,13 @@ def waverec2(coeffs, wavelet, mode='symmetric', axes=(-2, -1)):
     if not isinstance(coeffs, (list, tuple)):
         raise ValueError("Expected sequence of coefficient arrays.")
 
-    if len(axes) != len(set(axes)):
-        raise ValueError("The axes passed to waverec2 must be unique.")
-
     if len(coeffs) < 1:
         raise ValueError(
             "Coefficient list too short (minimum 1 array required).")
-    elif len(coeffs) == 1:
+    if not _axes_are_unique(axes, np.ndim(coeffs[0])):
+        raise ValueError("The axes passed to waverec2 must be unique.")
+
+    if len(coeffs) == 1:
         # level 0 transform (just returns the approximation coefficients)
         return coeffs[0]
 
@@ -347,7 +352,7 @@ def _prep_axes_wavedecn(shape, axes):
         axes = range(ndim)
     else:
         axes = tuple(axes)
-    if len(axes) != len(set(axes)):
+    if not _axes_are_unique(axes, ndim):
         raise ValueError("The axes passed to wavedecn must be unique.")
     try:
         axes_shapes = [shape[ax] for ax in axes]
@@ -560,7 +565,7 @@ def waverecn(coeffs, wavelet, mode='symmetric', axes=None):
         axes = range(ndim)
     else:
         axes = tuple(axes)
-    if len(axes) != len(set(axes)):
+    if not _axes_are_unique(axes, ndim):
         raise ValueError("The axes passed to waverecn must be unique.")
     ndim_transform = len(axes)
 
@@ -1193,7 +1198,7 @@ def unravel_coeffs(arr, coeff_slices, coeff_shapes, output_format='wavedecn'):
 
 def _check_fswavedecn_axes(data, axes):
     """Axes checks common to fswavedecn, fswaverecn."""
-    if len(axes) != len(set(axes)):
+    if not _axes_are_unique(axes, data.ndim):
         raise AxisError("The axes passed to fswavedecn must be unique.")
     try:
         [data.shape[ax] for ax in axes]
