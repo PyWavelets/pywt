@@ -76,8 +76,8 @@ For an offline coverage check, use ``gh actions-lock --verify-local``.
 
 .. _numpydoc docstring guide: https://numpydoc.readthedocs.io/en/latest/
 
-.. _doctest: http://www.doughellmann.com/PyMOTW/doctest/
+.. _doctest: https://pymotw.com/3/doctest/
 
-.. _testing guidelines: https://github.com/numpy/numpy/blob/main/doc/TESTS.rst.txt
+.. _testing guidelines: https://numpy.org/doc/stable/reference/testing.html
 
 .. _how to build the docs: ./doc/source/dev/how_to_build_the_docs.rst
