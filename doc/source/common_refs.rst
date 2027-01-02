@@ -16,6 +16,6 @@
 .. _Matplotlib: http://matplotlib.org
 .. _guidelines for pull requests: https://github.com/PyWavelets/pywt/tree/main/CONTRIBUTING.rst
 .. _community guidelines: https://github.com/PyWavelets/pywt/tree/main/community_guidelines.rst
-.. _code of conduct: https://github.com/PyWavelets/pywt/tree/main/doc/source/dev/conduct/community_guidelines.rst
+.. _code of conduct: https://github.com/PyWavelets/pywt/tree/main/doc/source/dev/conduct/code_of_conduct.rst
 .. _StackOverflow: https://stackoverflow.com
 .. _wavelets.pybytes.com: http://wavelets.pybytes.com/
